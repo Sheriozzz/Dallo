@@ -1391,9 +1391,11 @@ function initMobileHeroReveal() {
   // stays put either, which is why nailing an exact px target with a
   // multiplier was unreliable. This stays exactly 10px of diameter (5px of
   // radius) apart no matter what mainR currently is.
-  const BG_LAYER_RADIUS_OFFSET_PX = 3; // was 5 — 3px radius = 6px diameter difference
+  const BG_LAYER_RADIUS_OFFSET_PX = 1; // was 3 — down to a flat 1px gap, per request
+  const FRONT_LAYER_RADIUS_OFFSET_PX = 0; // was 1 — front stays at baseline, so the gap is exactly 1px
 
   function applyMobileReveal(cx, cy, mainR) {
+    const frontMainR = mainR + FRONT_LAYER_RADIUS_OFFSET_PX;
     const bgMainR = mainR + BG_LAYER_RADIUS_OFFSET_PX;
     const bgHaloR = bgMainR * HALO_RADIUS_MULT;
     // Clamped to bgMainR/bgHaloR: the portrait sits ON TOP of the black
@@ -1404,8 +1406,8 @@ function initMobileHeroReveal() {
     // which is exactly the "back beam went dark and stayed big" bug. This
     // clamp makes the portrait's fade never outrun what's actually been
     // revealed beneath it.
-    const portraitMainR = Math.min(mainR, bgMainR);
-    const portraitHaloR = Math.min(mainR * HALO_RADIUS_MULT, bgHaloR);
+    const portraitMainR = Math.min(frontMainR, bgMainR);
+    const portraitHaloR = Math.min(frontMainR * HALO_RADIUS_MULT, bgHaloR);
     setMask(heroBgCover, buildMaskGradient(cx, cy, bgMainR, bgHaloR, 0, HALO_COVER_GRAY / 255, MOBILE_BLUR));
     setMask(heroPortrait, buildMaskGradient(cx, cy, portraitMainR, portraitHaloR, PEAK_GRAY / 255, HALO_FADE_GRAY / 255, MOBILE_BLUR));
   }
@@ -1620,7 +1622,7 @@ function initMobileTvPlaylist() {
   if (items.length) {
     const observer = new MutationObserver(centerCurrent);
     items.forEach((item) => observer.observe(item, { attributes: true, attributeFilter: ['class'] }));
-    // No initial centerCurrent() call here — calling it immediately on page..
+    // No initial centerCurrent() call here — calling it immediately on page
     // load was the actual bug behind "site loads directly to Dallo TV":
     // scrollIntoView() on an element that's off-screen (below the tall
     // hero, before the user has scrolled at all) forces the page to jump
@@ -1680,15 +1682,43 @@ function initMobileTrackHint() {
 
 initMobileTvPlaylist();
 initMobileTrackSwipe();
-// Touch-hint: visible for the first 3s only, then fades out permanently.
-// Mobile-only (same guard as everything else in this section) — desktop
-// never sees this element at all (display:none as a base rule in style.css).
+// Touch-hint: stays visible (flashing) until the user's first touch on the
+// hero, then hides permanently. Mobile-only (same guard as everything else
+// in this section) — desktop never sees this element at all (display:none
+// as a base rule in style.css).
 function initMobileTouchHint() {
   if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
   const hint = document.querySelector('.touch-hint');
-  if (!hint) return;
-  setTimeout(() => hint.classList.add('is-hidden'), 3000);
+  const heroEl = document.getElementById('hero');
+  if (!hint || !heroEl) return;
+  heroEl.addEventListener('touchstart', () => {
+    hint.classList.add('is-hidden');
+  }, { once: true, passive: true });
 }
 
 initMobileTrackHint();
+// Only one audio source should ever play at once: if the TV is currently
+// playing and the hero gets unmuted, pause the TV. This is a general fix
+// (not mobile-only, unlike everything else in this section) — added as a
+// SEPARATE click listener on the same #mute-toggle button rather than
+// touching initAudioPlayer()'s own locked listener. Since this listener is
+// registered after that one runs, `isMuted` here already reflects the
+// post-toggle state by the time this fires.
+function initTvHeroAudioExclusivity() {
+  const muteBtn = document.getElementById('mute-toggle');
+  if (!muteBtn) return;
+  muteBtn.addEventListener('click', () => {
+    // Not checking tvIsPlaying here on purpose — it can get stuck false if
+    // the video started via the fallback raw-iframe-src path (before the
+    // YouTube Player API finished attaching), which silently breaks its
+    // own state tracking (see loadChannel's comment on this). Calling
+    // pauseVideo() when nothing's actually playing is a harmless no-op, so
+    // skipping that check makes this more reliable, not less safe.
+    if (!isMuted && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
+      ytPlayer.pauseVideo();
+    }
+  });
+}
+
 initMobileTouchHint();
+initTvHeroAudioExclusivity();
