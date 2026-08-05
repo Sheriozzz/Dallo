@@ -1384,12 +1384,17 @@ function initMobileHeroReveal() {
   // bigger overall, since bgHaloR scales off it too. Desktop's version has
   // literally zero difference between its two layers (same mainR for both),
   // which is exactly why its two layers blend into what reads as one beam —
-  // their edges coincide exactly. Dropping this to 3% keeps a tiny "back is
-  // bigger" bias while staying close enough to that 1:1 blend.
-  const BG_LAYER_MULT = 1.1; // was 1.3 — with the base size shrunk above, a true 10% should now actually be visible instead of getting lost past the screen edge
+  // their edges coincide exactly.
+  //
+  // Fixed pixel offset instead of a multiplier — mainR fluctuates constantly
+  // (breathing, touch, screen width), so a % ratio's actual pixel gap never
+  // stays put either, which is why nailing an exact px target with a
+  // multiplier was unreliable. This stays exactly 10px of diameter (5px of
+  // radius) apart no matter what mainR currently is.
+  const BG_LAYER_RADIUS_OFFSET_PX = 5; // 5px radius = 10px diameter difference
 
   function applyMobileReveal(cx, cy, mainR) {
-    const bgMainR = mainR * BG_LAYER_MULT;
+    const bgMainR = mainR + BG_LAYER_RADIUS_OFFSET_PX;
     const bgHaloR = bgMainR * HALO_RADIUS_MULT;
     // Clamped to bgMainR/bgHaloR: the portrait sits ON TOP of the black
     // cover, so fading it only reveals color where the cover has ALSO
@@ -1398,7 +1403,7 @@ function initMobileHeroReveal() {
     // fade into a still-opaque (black) cover instead of the red photo,
     // which is exactly the "back beam went dark and stayed big" bug. This
     // clamp makes the portrait's fade never outrun what's actually been
-    // revealed beneath it, regardless of what BG_LAYER_MULT is set to.
+    // revealed beneath it.
     const portraitMainR = Math.min(mainR, bgMainR);
     const portraitHaloR = Math.min(mainR * HALO_RADIUS_MULT, bgHaloR);
     setMask(heroBgCover, buildMaskGradient(cx, cy, bgMainR, bgHaloR, 0, HALO_COVER_GRAY / 255, MOBILE_BLUR));
@@ -1410,12 +1415,12 @@ function initMobileHeroReveal() {
   window.addEventListener('resize', refreshRect);
   if ('ResizeObserver' in window) new ResizeObserver(refreshRect).observe(heroEl);
 
-  // TEST: shrunk from 0.26 — at the old value the beam was already ~88% of
-  // a typical phone's screen width before any BG_LAYER_MULT was even
-  // applied, which is why no ratio in a reasonable range could ever look
-  // different (both ends were already saturating past the screen edge).
-  // This should land the base beam around ~48% of screen width instead,
-  // leaving real room for a 10% difference to actually be visible.
+  // Shrunk from 0.26 — at the old value the beam was already ~88% of a
+  // typical phone's screen width before any back/front size difference was
+  // even applied, which is why no ratio in a reasonable range could ever
+  // look different (both ends were already saturating past the screen
+  // edge). This lands the base beam around ~48% of screen width instead,
+  // leaving real room for a size difference to actually be visible.
   const BASE_RADIUS_FRAC = 0.14; // was 0.26
   const IDLE_SCALE = 1.7;
   const UNMUTED_PEAK_SCALE = 3.8; // was 4.5 — audio reactivity (the idle-to-peak swing) reduced 25%: 1.7 + (4.5-1.7)*0.75 = 3.8
@@ -1675,4 +1680,15 @@ function initMobileTrackHint() {
 
 initMobileTvPlaylist();
 initMobileTrackSwipe();
+// Touch-hint: visible for the first 3s only, then fades out permanently.
+// Mobile-only (same guard as everything else in this section) — desktop
+// never sees this element at all (display:none as a base rule in style.css).
+function initMobileTouchHint() {
+  if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  const hint = document.querySelector('.touch-hint');
+  if (!hint) return;
+  setTimeout(() => hint.classList.add('is-hidden'), 3000);
+}
+
 initMobileTrackHint();
+initMobileTouchHint();
