@@ -1386,7 +1386,7 @@ function initMobileHeroReveal() {
   // which is exactly why its two layers blend into what reads as one beam —
   // their edges coincide exactly. Dropping this to 3% keeps a tiny "back is
   // bigger" bias while staying close enough to that 1:1 blend.
-  const BG_LAYER_MULT = 0.9; // was 1.03 — that was too small to read past the 24px blur zone; this should be clearly visible without ballooning like 5x did
+  const BG_LAYER_MULT = 1.1; // was 1.3 — with the base size shrunk above, a true 10% should now actually be visible instead of getting lost past the screen edge
 
   function applyMobileReveal(cx, cy, mainR) {
     const bgMainR = mainR * BG_LAYER_MULT;
@@ -1410,7 +1410,13 @@ function initMobileHeroReveal() {
   window.addEventListener('resize', refreshRect);
   if ('ResizeObserver' in window) new ResizeObserver(refreshRect).observe(heroEl);
 
-  const BASE_RADIUS_FRAC = 0.26;
+  // TEST: shrunk from 0.26 — at the old value the beam was already ~88% of
+  // a typical phone's screen width before any BG_LAYER_MULT was even
+  // applied, which is why no ratio in a reasonable range could ever look
+  // different (both ends were already saturating past the screen edge).
+  // This should land the base beam around ~48% of screen width instead,
+  // leaving real room for a 10% difference to actually be visible.
+  const BASE_RADIUS_FRAC = 0.14; // was 0.26
   const IDLE_SCALE = 1.7;
   const UNMUTED_PEAK_SCALE = 3.8; // was 4.5 — audio reactivity (the idle-to-peak swing) reduced 25%: 1.7 + (4.5-1.7)*0.75 = 3.8
   const FIXED_BEAM_TOP_PX = 150; // STARTING position only — the wander below never returns here
