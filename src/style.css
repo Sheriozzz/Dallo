@@ -933,11 +933,16 @@ body {
      makes sense on touch (no cursor, and :hover is unreliable/momentary on
      tap). Overrides to a fixed centered position, always visible while the
      card is centered (text itself is swapped to "Tap To Listen" in
-     main.js, mobile-only), and a lower opacity per request. */
+     main.js, mobile-only), and a lower opacity per request.
+     !important is needed here specifically: desktop's mousemove handler
+     (locked, untouched) sets left/top via inline style, which normally
+     beats any CSS rule — and some mobile browsers still fire synthetic
+     mousemove events after a touch, which would otherwise drag this away
+     from center. This is what makes it genuinely unmovable on mobile. */
   .track-card__hint {
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
+    left: 50% !important;
+    top: 50% !important;
+    transform: translate(-50%, -50%) !important;
   }
   .track-card.is-center .track-card__hint {
     opacity: 0.5;

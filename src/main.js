@@ -1377,15 +1377,19 @@ function initMobileHeroReveal() {
   const HALO_FADE_GRAY = Math.round(255 - (255 - PEAK_GRAY) * HALO_STRENGTH);
   const MOBILE_BLUR = 24; // soft-edge transition width, standing in for the old feGaussianBlur
 
-  // Both layers now use the SAME mainR — matches desktop's applyReveal,
-  // which has always used one mainR for both the black-cover and portrait-
-  // fade layers (1:1). Mobile previously had its own 10%-bigger/10%-smaller
-  // split between them (TOP_LAYER_MULT/BG_LAYER_MULT), which was never
-  // applied to desktop — that mismatch is what was reading as
-  // "disproportioned to desktop."
+  // Portrait/top layer uses mainR directly — matches desktop's applyReveal,
+  // which has always used one shared mainR for both layers (1:1), fixing
+  // the earlier mismatch where mobile had its own 10%-bigger/10%-smaller
+  // split applied to BOTH layers. This BG_LAYER_MULT is a separate,
+  // deliberate request specifically for the bg-cover ("beam in the back")
+  // layer only — the portrait layer stays exactly at the desktop-matching size.
+  const BG_LAYER_MULT = 0.9;
+
   function applyMobileReveal(cx, cy, mainR) {
+    const bgMainR = mainR * BG_LAYER_MULT;
+    const bgHaloR = bgMainR * HALO_RADIUS_MULT;
     const haloR = mainR * HALO_RADIUS_MULT;
-    setMask(heroBgCover, buildMaskGradient(cx, cy, mainR, haloR, 0, HALO_COVER_GRAY / 255, MOBILE_BLUR));
+    setMask(heroBgCover, buildMaskGradient(cx, cy, bgMainR, bgHaloR, 0, HALO_COVER_GRAY / 255, MOBILE_BLUR));
     setMask(heroPortrait, buildMaskGradient(cx, cy, mainR, haloR, PEAK_GRAY / 255, HALO_FADE_GRAY / 255, MOBILE_BLUR));
   }
 
