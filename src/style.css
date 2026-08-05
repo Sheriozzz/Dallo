@@ -975,6 +975,15 @@ body {
     height: 100dvh;
   }
 
+  /* 10% bigger than their normal object-fit/background-size: cover fit,
+     per request — the extra overflow is safely clipped by
+     .section--hero's overflow: hidden above (base rule, not mobile-only),
+     so this is just a visual zoom-in, no layout shift. */
+  .hero-bg-photo,
+  .hero-portrait {
+    transform: scale(1.1);
+  }
+
   .scroll-hint {
     display: block;
     position: absolute;

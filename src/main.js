@@ -1391,7 +1391,7 @@ function initMobileHeroReveal() {
   // stays put either, which is why nailing an exact px target with a
   // multiplier was unreliable. This stays exactly 10px of diameter (5px of
   // radius) apart no matter what mainR currently is.
-  const BG_LAYER_RADIUS_OFFSET_PX = 5; // 5px radius = 10px diameter difference
+  const BG_LAYER_RADIUS_OFFSET_PX = 3; // was 5 — 3px radius = 6px diameter difference
 
   function applyMobileReveal(cx, cy, mainR) {
     const bgMainR = mainR + BG_LAYER_RADIUS_OFFSET_PX;
