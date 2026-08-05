@@ -928,6 +928,21 @@ body {
    =========================================================================== */
 @media (max-width: 768px) {
 
+  /* ---------- Tracks: "Tap To Listen" hint (mobile-only variant) ---------- */
+  /* Desktop's hint follows the cursor and only shows on :hover — neither
+     makes sense on touch (no cursor, and :hover is unreliable/momentary on
+     tap). Overrides to a fixed centered position, always visible while the
+     card is centered (text itself is swapped to "Tap To Listen" in
+     main.js, mobile-only), and a lower opacity per request. */
+  .track-card__hint {
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+  }
+  .track-card.is-center .track-card__hint {
+    opacity: 0.5;
+  }
+
   /* ---------- Consistent section spacing ---------- */
   /* The base .section rule (min-height: 100vh) forces every section to be
      at least a full screen tall, padding included — fine when a section's

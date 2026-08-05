@@ -1377,22 +1377,16 @@ function initMobileHeroReveal() {
   const HALO_FADE_GRAY = Math.round(255 - (255 - PEAK_GRAY) * HALO_STRENGTH);
   const MOBILE_BLUR = 24; // soft-edge transition width, standing in for the old feGaussianBlur
 
-  // fadeCircles (the portrait/cutout reveal — the visual "top layer") stay
-  // at their existing size (mainR * TOP_LAYER_MULT, using the ORIGINAL
-  // mainR passed in). circles (the black-cover layer that reveals the red
-  // background) are 10% smaller — BG_LAYER_MULT applied only there, so the
-  // top layer really does "stay the same" rather than shrinking along with it.
-  const TOP_LAYER_MULT = 1.1;
-  const BG_LAYER_MULT = 0.9; // was implicitly 1.0 — bg-lighting beam 10% smaller, per request
-
+  // Both layers now use the SAME mainR — matches desktop's applyReveal,
+  // which has always used one mainR for both the black-cover and portrait-
+  // fade layers (1:1). Mobile previously had its own 10%-bigger/10%-smaller
+  // split between them (TOP_LAYER_MULT/BG_LAYER_MULT), which was never
+  // applied to desktop — that mismatch is what was reading as
+  // "disproportioned to desktop."
   function applyMobileReveal(cx, cy, mainR) {
-    const bgMainR = mainR * BG_LAYER_MULT;
-    const bgHaloR = bgMainR * HALO_RADIUS_MULT;
-    const fadeMainR = mainR * TOP_LAYER_MULT;
-    const fadeHaloR = fadeMainR * HALO_RADIUS_MULT;
-
-    setMask(heroBgCover, buildMaskGradient(cx, cy, bgMainR, bgHaloR, 0, HALO_COVER_GRAY / 255, MOBILE_BLUR));
-    setMask(heroPortrait, buildMaskGradient(cx, cy, fadeMainR, fadeHaloR, PEAK_GRAY / 255, HALO_FADE_GRAY / 255, MOBILE_BLUR));
+    const haloR = mainR * HALO_RADIUS_MULT;
+    setMask(heroBgCover, buildMaskGradient(cx, cy, mainR, haloR, 0, HALO_COVER_GRAY / 255, MOBILE_BLUR));
+    setMask(heroPortrait, buildMaskGradient(cx, cy, mainR, haloR, PEAK_GRAY / 255, HALO_FADE_GRAY / 255, MOBILE_BLUR));
   }
 
   let rect = heroEl.getBoundingClientRect();
@@ -1645,5 +1639,18 @@ function initMobileTrackSwipe() {
   }, { passive: true });
 }
 
+// Swaps the track-card hint text to "Tap To Listen" on mobile — desktop's
+// hint stays "• Listen Now" completely untouched (this never runs there).
+// Done here rather than in initFeaturedTracks() (locked/desktop) since it's
+// just a text content change with no dependency on that function's own
+// cursor-tracking logic.
+function initMobileTrackHint() {
+  if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  document.querySelectorAll('.track-card__hint').forEach((el) => {
+    el.textContent = 'Tap To Listen';
+  });
+}
+
 initMobileTvPlaylist();
 initMobileTrackSwipe();
+initMobileTrackHint();
