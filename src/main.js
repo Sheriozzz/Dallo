@@ -365,7 +365,7 @@ function animateHeroGrain() {
 // Assumed filename — spaces in the original title cause URL/encoding
 // headaches, so this expects the file saved as feh-eh.mp3. Rename the file
 // (or this path) to match if you kept the original name.
-const TRACK = { title: 'Feh Eh', src: '/src/assets/audio/feh-eh.mp3' };
+const TRACK = { title: 'Feh Eh', src: '/assets/audio/feh-eh.mp3' };
 const TRACK_VOLUME = 0.66; // was 0.6 — 10% louder
 
 let audioCtx, analyser, sourceNode, audioEl, isMuted = true;
@@ -542,12 +542,12 @@ function initHeroGrain() {
 // ===========================================================================
 
 const FEATURED_TRACKS = [
-  { title: 'Tager El Henna', cover: '/src/assets/images/henna.png', url: 'https://open.spotify.com/track/07CZ7WPMPK1ZKMb9GW49qE' },
-  { title: 'El Segn Law Kan Genena', cover: '/src/assets/images/segn.png', url: 'https://open.spotify.com/track/0TZNS87SGYRescCC4U8kAT' },
-  { title: 'Skoun - Remix', cover: '/src/assets/images/skoun.png', url: 'https://open.spotify.com/track/3I1J2S1l2eKXRqSJ9zXLCq' },
-  { title: 'Taht El Shebak', cover: '/src/assets/images/shebak.png', url: 'https://open.spotify.com/track/7eenr2BCCviQd0z5RgOh2n' },
-  { title: 'Rehla', cover: '/src/assets/images/rehla.png', url: 'https://open.spotify.com/track/7yUFuNPZBVvrmUiO56a9ev' },
-  { title: 'Be3younek El Soda', cover: '/src/assets/images/be3younek.png', url: 'https://open.spotify.com/track/6cEnO7AOW2HUh4FuQmYXg2' },
+  { title: 'Tager El Henna', cover: '/assets/images/henna.png', url: 'https://open.spotify.com/track/07CZ7WPMPK1ZKMb9GW49qE' },
+  { title: 'El Segn Law Kan Genena', cover: '/assets/images/segn.png', url: 'https://open.spotify.com/track/0TZNS87SGYRescCC4U8kAT' },
+  { title: 'Skoun - Remix', cover: '/assets/images/skoun.png', url: 'https://open.spotify.com/track/3I1J2S1l2eKXRqSJ9zXLCq' },
+  { title: 'Taht El Shebak', cover: '/assets/images/shebak.png', url: 'https://open.spotify.com/track/7eenr2BCCviQd0z5RgOh2n' },
+  { title: 'Rehla', cover: '/assets/images/rehla.png', url: 'https://open.spotify.com/track/7yUFuNPZBVvrmUiO56a9ev' },
+  { title: 'Be3younek El Soda', cover: '/assets/images/be3younek.png', url: 'https://open.spotify.com/track/6cEnO7AOW2HUh4FuQmYXg2' },
 ];
 
 function initFeaturedTracks() {
@@ -1177,7 +1177,7 @@ const TV_SOUND_END = 3;
 function playTvSwitchNoise() {
   try {
     if (!tvSoundEl) {
-      tvSoundEl = new Audio('/src/assets/audio/TV_Sound.mp3');
+      tvSoundEl = new Audio('/assets/audio/TV_Sound.mp3');
       tvSoundEl.preload = 'auto';
       tvSoundEl.volume = 0.51; // was 0.6 — 15% quieter still
     }
@@ -1263,8 +1263,8 @@ function initSiteNav() {
   const logoImg = document.getElementById('site-logo');
   if (!logoLink || !logoImg) return;
 
-  const DEFAULT_LOGO = '/src/assets/images/Dallo_Logo.svg';
-  const HOVER_LOGO = '/src/assets/images/Dallo_Logo_White.svg';
+  const DEFAULT_LOGO = '/assets/images/Dallo_Logo.svg';
+  const HOVER_LOGO = '/assets/images/Dallo_Logo_White.svg';
 
   logoLink.addEventListener('mouseenter', () => { logoImg.src = HOVER_LOGO; });
   logoLink.addEventListener('mouseleave', () => { logoImg.src = DEFAULT_LOGO; });
