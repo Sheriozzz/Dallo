@@ -542,10 +542,10 @@ function initHeroGrain() {
 // ===========================================================================
 
 const FEATURED_TRACKS = [
-  { title: 'Tager El Henna', cover: '/assets/images/henna.png', url: 'https://open.spotify.com/track/07CZ7WPMPK1ZKMb9GW49qE' },
+  { title: 'Tager El Henna', cover: '/assets/images/Henna.png', url: 'https://open.spotify.com/track/07CZ7WPMPK1ZKMb9GW49qE' },
   { title: 'El Segn Law Kan Genena', cover: '/assets/images/segn.png', url: 'https://open.spotify.com/track/0TZNS87SGYRescCC4U8kAT' },
   { title: 'Skoun - Remix', cover: '/assets/images/skoun.png', url: 'https://open.spotify.com/track/3I1J2S1l2eKXRqSJ9zXLCq' },
-  { title: 'Taht El Shebak', cover: '/assets/images/shebak.png', url: 'https://open.spotify.com/track/7eenr2BCCviQd0z5RgOh2n' },
+  { title: 'Taht El Shebak', cover: '/assets/images/Shebak.png', url: 'https://open.spotify.com/track/7eenr2BCCviQd0z5RgOh2n' },
   { title: 'Rehla', cover: '/assets/images/rehla.png', url: 'https://open.spotify.com/track/7yUFuNPZBVvrmUiO56a9ev' },
   { title: 'Be3younek El Soda', cover: '/assets/images/be3younek.png', url: 'https://open.spotify.com/track/6cEnO7AOW2HUh4FuQmYXg2' },
 ];
