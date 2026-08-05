@@ -151,27 +151,27 @@ body {
 }
 
 /* Opaque black cover, sitting directly on top of the static photo. Its own
-   pixels never change — main.js sets this element's mask-image directly
-   (a radial-gradient, rebuilt every frame with the current reveal position/
-   size) rather than referencing an SVG <mask> element like before. That
-   SVG-reference technique (mask: url(#id) pointing at an inline SVG <mask>
-   applied to a plain HTML element) has long had unreliable support in
-   Safari/WebKit — it can silently fail to apply at all, which is exactly
-   what was happening on real iPhones (worked in Chrome DevTools' iPhone
-   emulation, which is still Chrome's own engine under the hood, not actual
-   WebKit). A plain CSS gradient mask-image doesn't reference anything
-   external, which is the same reliable technique already used for the
-   Tracks/TV list edge fades. */
+   pixels never change — what changes is #hero-reveal-mask (defined in the
+   defs-only SVG up top): 3 circles that main.js nudges via cx/cy/r each
+   frame. Wherever a circle sits, the mask goes black -> this cover becomes
+   transparent there -> the real photo underneath shows through. That's the
+   whole "light" effect: a literal reveal, not a rendered glow, and cheap
+   because only 3 SVG attributes change per frame (no CSS filter/blur
+   recalculated on a big DOM region every tick, which is what made the old
+   version heavy). */
 .hero-bg-cover {
   position: absolute;
   inset: 0;
   z-index: 1;
   background: #000000;
+  mask: url(#hero-reveal-mask);
+  -webkit-mask: url(#hero-reveal-mask);
+  mask-mode: luminance;
   /* Hints the browser to give this its own compositor layer, since its mask
      is rewritten every frame — without this some browsers repaint it as
      part of a larger shared layer, which got noticeably more expensive once
      this section became much taller. */
-  will-change: mask-image;
+  will-change: mask-position;
 }
 
 /* Blue tint sits BELOW the portrait now, so it blends with the bg + aurora
@@ -207,13 +207,20 @@ body {
   object-fit: cover;
   object-position: center top;
   filter: grayscale(1);
-  /* This is the actual reveal on the cutout: main.js sets mask-image
-     directly here too (see .hero-bg-cover's comment above for why — same
-     Safari/WebKit fix), partially fading THIS image (not a duplicate color
-     copy — the cutout file is genuinely grayscale, there's no color in it
-     to reveal). Where it fades, what's directly behind it (the real color
-     photo, aligned to the identical crop) shows through instead. */
-  will-change: mask-image;
+  /* This is the actual reveal on the cutout: #hero-portrait-fade-mask
+     partially fades THIS image (not a duplicate color copy — the cutout
+     file is genuinely grayscale, there's no color in it to reveal). Where
+     it fades, what's directly behind it (the real color photo, aligned to
+     the identical crop) shows through instead. main.js writes the same
+     cx/cy/r as reveal-c1/2/3 to this mask's circles every frame, so it
+     tracks the same spot as the black-layer reveal, and sets the circles'
+     fill to a mid-gray (not black) so the portrait only ever partially
+     fades — that's what keeps it subtler than the black cover's full
+     reveal. */
+  mask: url(#hero-portrait-fade-mask);
+  -webkit-mask: url(#hero-portrait-fade-mask);
+  mask-mode: luminance;
+  will-change: mask-position;
 }
 
 .visualizer-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }

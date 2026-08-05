@@ -3,7 +3,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 gsap.registerPlugin(ScrollTrigger);
 
 // ===========================================================================
-// HERO — portrait entrance, CSS-mask photo reveal, hero-wide grain flicker
+// HERO — portrait entrance, SVG-mask photo reveal, hero-wide grain flicker
 // ===========================================================================
 
 const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -19,52 +19,50 @@ function initHero() {
   animateHeroGrain();
 }
 
-// Shared by both initHeroReveal (desktop) and initMobileHeroReveal (mobile).
-// Builds a CSS mask-image radial-gradient directly — no SVG <mask> element
-// reference involved. That used to be the technique here (an HTML element's
-// mask: url(#id) pointing at an inline SVG <mask>), which turned out to have
-// long-standing unreliable support in Safari/WebKit, up to silently not
-// applying at all on real iPhones. A plain gradient doesn't reference
-// anything external, so there's nothing for a browser to fail to resolve.
-// alphaMain/alphaHalo are 0-1 (0 = fully transparent = element fully hidden
-// there; 1 = fully opaque = element fully visible there) — for the black
-// cover, 0 means "fully revealed" (cover gone); for the portrait, 0 means
-// "fully faded" (color showing through). blurPx is a soft-edge transition
-// width standing in for the old feGaussianBlur.
-function buildMaskGradient(cx, cy, mainR, haloR, alphaMain, alphaHalo, blurPx) {
-  const p0 = Math.max(0, mainR);
-  const p1 = p0 + blurPx;
-  const p2 = Math.max(p1, haloR);
-  const p3 = p2 + blurPx;
-  return `radial-gradient(circle at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, rgba(0,0,0,${alphaMain}) 0px, rgba(0,0,0,${alphaMain}) ${p0.toFixed(1)}px, rgba(0,0,0,${alphaHalo}) ${p1.toFixed(1)}px, rgba(0,0,0,${alphaHalo}) ${p2.toFixed(1)}px, rgba(0,0,0,1) ${p3.toFixed(1)}px)`;
-}
-function clearMask(el) {
-  el.style.maskImage = 'none';
-  el.style.webkitMaskImage = 'none';
-}
-function setMask(el, gradient) {
-  el.style.maskImage = gradient;
-  el.style.webkitMaskImage = gradient;
-}
-
+// Everything about the hero "light" is computed here, every frame, as a
+// blend of three inputs — same as before:
+//   1. idle ambient drift/breathe (per-blob sine waves) so it's alive even
+//      with no audio and the mouse elsewhere
+//   2. audio — each of the 3 reveal points is assigned its OWN frequency
+//      band (low/mid/high) rather than all reading the same bass average,
+//      so they don't pulse in lockstep
+//   3. mouse position over the hero, which nudges the cluster toward the
+//      cursor once it's outside the cluster's current visual edge
+// The output, though, is completely different from the old version: instead
+// of writing a `transform` string onto 3 blurred/photo-cropped DOM divs
+// every frame (which both caused the warping — each div was re-cropping its
+// OWN copy of the photo as its box's aspect changed — and was the main
+// performance cost, since a big CSS `filter: blur()` was being recalculated
+// on a large region 60x/sec), this now only sets cx/cy/r on 3 <circle>
+// elements inside #hero-reveal-mask (defined in index.html). The blur lives
+// once, statically, in that mask's feGaussianBlur. The actual background
+// photo (.hero-bg-photo) is never touched at all — it's one static image,
+// which is what makes the reveal read as a real photo instead of a warping
+// crop.
 function initHeroReveal() {
   // Touch/no-hover devices get a completely separate reveal implementation
   // (see initMobileHeroReveal in the MOBILE APPEND-ONLY section) — this
   // hover/mousemove-driven system doesn't work on touch anyway, and running
-  // both at once would fight over the same masked elements every frame. This
+  // both at once would fight over the same SVG circles every frame. This
   // check only ever matches touch-primary devices; a real mouse always
   // satisfies (hover: hover) and (pointer: fine), so desktop behavior here
   // is completely unaffected.
   if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
 
   const heroEl = document.getElementById('hero');
-  const heroBgCover = document.querySelector('.hero-bg-cover');
-  const heroPortrait = document.getElementById('hero-portrait');
-  if (!heroEl || !heroBgCover || !heroPortrait) return;
+  const circles = ['reveal-c1', 'reveal-c2', 'reveal-c3'].map((id) => document.getElementById(id));
+  const fadeCircles = ['reveal-pf1', 'reveal-pf2', 'reveal-pf3'].map((id) => document.getElementById(id));
+  const blurFe = document.getElementById('reveal-blur-fe');
+  if (!heroEl || circles.some((c) => !c)) return;
 
-  // Blur (soft-edge transition width) differs by mute state — bigger/softer
-  // feather when unmuted than when muted, passed straight into
-  // buildMaskGradient each frame.
+  if (fadeCircles.some((c) => !c)) {
+    console.warn('[hero reveal] portrait fade-mask circles not found — check index.html for #hero-portrait-fade-mask / reveal-pf1/2/3');
+  }
+
+  // Blur amount now differs by mute state — bigger/softer feather when
+  // unmuted than when muted, set on the shared <feGaussianBlur> each frame
+  // (cheap single attribute write, and it affects all 6 circles at once
+  // since they share one filter).
   const MUTED_BLUR = 34; // was 20 — bigger, softer feather so it reads more like a natural light falloff than a defined-edge circle
   const UNMUTED_BLUR = 52; // was 32 — same idea, kept proportionally bigger than muted
 
@@ -73,6 +71,11 @@ function initHeroReveal() {
   // reactivity doesn't reach the top": there's no longer a fixed vertical
   // anchor point at all, so wherever you actually hover, that's where it
   // reveals. Audio (when unmuted) only pumps the RADIUS bigger/smaller.
+  // Both the muted and unmuted branches now draw the 3 mask circles fully
+  // concentric (same cx/cy/r) rather than at individually offset positions/
+  // sizes — that per-circle variation used to read as one merged shape only
+  // when the blur was much bigger; smaller blur made the mismatch visible
+  // as a lopsided cluster instead of a clean circle.
   const BASE_RADIUS_FRAC = 0.18;
 
   // Unmuted radius: idle floor raised (bigger default/resting size, per
@@ -110,31 +113,63 @@ function initHeroReveal() {
 
   const PEAK_GRAY = 13; // full reveal — always used now, cutout fade is no longer audio-reactive
 
-  // Light-reflection halo: a second, bigger, much weaker ring around the
-  // main reveal, like how real light doesn't have a hard edge — it has a
-  // dim ambient spread beyond the main bright spot. Expressed as extra
-  // color-stops in the same gradient (see buildMaskGradient) rather than a
-  // separate shape.
+  // Light-reflection halo: a second, bigger, much weaker circle around the
+  // main one, like how real light doesn't have a hard edge — it has a dim
+  // ambient spread beyond the main bright spot. Reuses circles[1]/
+  // fadeCircles[1] (previously just a redundant duplicate of circles[0]
+  // now that everything's concentric) instead of adding new DOM/mask
+  // elements. circles[2]/fadeCircles[2] are unused (r=0) — 3 circles were
+  // left over from the old per-band cluster system, only 2 roles needed now.
   const HALO_RADIUS_MULT = 1.3; // was 1.2, per request
   const HALO_STRENGTH = 0.25;
-  // 25% reveal strength = 75% mask alpha (mostly opaque = mostly still
-  // covered), not 25% — see applyReveal below for how this becomes an alpha.
+  // For the black-cover mask: white=cover fully opaque (0% reveal), black=
+  // fully transparent (100% reveal). 25% reveal strength = 75% opacity =
+  // light gray, NOT dark gray.
   const HALO_COVER_GRAY = Math.round(255 * (1 - HALO_STRENGTH));
+  const HALO_COVER_FILL = `rgb(${HALO_COVER_GRAY}, ${HALO_COVER_GRAY}, ${HALO_COVER_GRAY})`;
 
-  // Applies the main + halo reveal to both layers at once. mainFadeGray is
-  // the numeric 0-255 strength for the portrait fade layer's main circle
-  // (lower = more faded/more color showing); the halo gets a value blended
-  // 25% of the way from "no fade" toward that same strength. blurPx is the
-  // soft-edge transition width (was the SVG feGaussianBlur's stdDeviation).
-  function applyReveal(cx, cy, mainR, mainFadeGray, blurPx) {
+  // Applies one main + one halo circle to both masks at once. mainFadeGray
+  // is the numeric 0-255 fill for the portrait fade mask's main circle
+  // (lower = more faded/more color showing); the halo gets a fill blended
+  // 25% of the way from white toward that same color.
+  //
+  // Paint order matters here: SVG siblings paint in DOM order, later on
+  // top. circles[0]/fadeCircles[0] (reveal-c1/reveal-pf1) come FIRST in
+  // index.html, so they're used for the HALO (bigger, underneath); index 1
+  // (reveal-c2/reveal-pf2) comes after, so it's the MAIN circle (smaller,
+  // painted on top) — that's what lets the strong small core actually show
+  // instead of being completely overpainted by the bigger, weaker halo.
+  function applyReveal(cx, cy, mainR, mainFadeGray) {
+    const cxs = cx.toFixed(1), cys = cy.toFixed(1);
     const haloR = mainR * HALO_RADIUS_MULT;
-    const haloCoverAlpha = HALO_COVER_GRAY / 255;
-    const haloFadeGrayNum = Math.round(255 - (255 - mainFadeGray) * HALO_STRENGTH);
-    const haloFadeAlpha = haloFadeGrayNum / 255;
-    const mainFadeAlpha = mainFadeGray / 255;
 
-    setMask(heroBgCover, buildMaskGradient(cx, cy, mainR, haloR, 0, haloCoverAlpha, blurPx));
-    setMask(heroPortrait, buildMaskGradient(cx, cy, mainR, haloR, mainFadeAlpha, haloFadeAlpha, blurPx));
+    circles[0].setAttribute('cx', cxs);
+    circles[0].setAttribute('cy', cys);
+    circles[0].setAttribute('r', Math.max(0, haloR).toFixed(1));
+    circles[0].setAttribute('fill', HALO_COVER_FILL);
+
+    circles[1].setAttribute('cx', cxs);
+    circles[1].setAttribute('cy', cys);
+    circles[1].setAttribute('r', Math.max(0, mainR).toFixed(1));
+    // circles[1]'s fill is never touched — stays the static #000000 from
+    // index.html (full-strength reveal for the main circle).
+
+    circles[2].setAttribute('r', '0');
+
+    if (fadeCircles[0]) {
+      const haloFadeGray = Math.round(255 - (255 - mainFadeGray) * HALO_STRENGTH);
+      fadeCircles[0].setAttribute('cx', cxs);
+      fadeCircles[0].setAttribute('cy', cys);
+      fadeCircles[0].setAttribute('r', Math.max(0, haloR).toFixed(1));
+      fadeCircles[0].setAttribute('fill', `rgb(${haloFadeGray}, ${haloFadeGray}, ${haloFadeGray})`);
+    }
+    if (fadeCircles[1]) {
+      fadeCircles[1].setAttribute('cx', cxs);
+      fadeCircles[1].setAttribute('cy', cys);
+      fadeCircles[1].setAttribute('r', Math.max(0, mainR).toFixed(1));
+      fadeCircles[1].setAttribute('fill', `rgb(${mainFadeGray}, ${mainFadeGray}, ${mainFadeGray})`);
+    }
+    if (fadeCircles[2]) fadeCircles[2].setAttribute('r', '0');
   }
 
   let isHovering = false;
@@ -199,8 +234,8 @@ function initHeroReveal() {
     if (!isHovering) {
       // Fully dark, regardless of mute state — position/radius only exist
       // while actively hovering now.
-      clearMask(heroBgCover);
-      clearMask(heroPortrait);
+      circles.forEach((c) => c.setAttribute('r', '0'));
+      fadeCircles.forEach((c) => { if (c) c.setAttribute('r', '0'); });
       scheduleTick();
       return;
     }
@@ -212,7 +247,7 @@ function initHeroReveal() {
     smoothY += (targetY - smoothY) * 0.3;
 
     const muted = isMuted;
-    const blurPx = muted ? MUTED_BLUR : UNMUTED_BLUR;
+    if (blurFe) blurFe.setAttribute('stdDeviation', muted ? MUTED_BLUR : UNMUTED_BLUR);
 
     if (muted) {
       // Muted: fixed comfortable radius, gentle breathe only, no audio work
@@ -220,7 +255,7 @@ function initHeroReveal() {
       // point paying for FFT reads nobody's driving anything with).
       const breathe = 1 + Math.sin(t * 1.2) * 0.06;
       const r = rect.width * BASE_RADIUS_FRAC * MUTED_HOVER_SCALE * breathe;
-      applyReveal(smoothX, smoothY, r, PEAK_GRAY, blurPx);
+      applyReveal(smoothX, smoothY, r, PEAK_GRAY);
       scheduleTick();
       return;
     }
@@ -238,7 +273,9 @@ function initHeroReveal() {
 
     let scaleSum = 0;
 
-    audioResp.forEach((a, i) => {
+    circles.forEach((circle, i) => {
+      const a = audioResp[i];
+
       let level = 0;
       if (freqData) {
         const start = Math.max(0, Math.floor(freqData.length * a.bandStart));
@@ -278,13 +315,13 @@ function initHeroReveal() {
       scaleSum += clampedScale;
     });
 
-    const avgScale = scaleSum / audioResp.length;
+    const avgScale = scaleSum / circles.length;
     const r = rect.width * BASE_RADIUS_FRAC * avgScale;
 
     // Cutout fade is no longer audio-reactive — always fully reveals inside
     // the circle bounds now, same as the muted branch, instead of fading
     // in/out with loudness.
-    applyReveal(smoothX, smoothY, r, PEAK_GRAY, blurPx);
+    applyReveal(smoothX, smoothY, r, PEAK_GRAY);
 
     scheduleTick();
   }
@@ -1302,12 +1339,43 @@ function initMobileHeroReveal() {
   const heroPortrait = document.getElementById('hero-portrait');
   if (!heroEl || !heroBgCover || !heroPortrait) return;
 
+  // Mobile-only fix: builds a CSS mask-image radial-gradient directly
+  // instead of manipulating the SVG <circle>/<mask> elements desktop uses
+  // (initHeroReveal above, untouched). That SVG-mask-reference technique
+  // (mask: url(#id) pointing at an inline SVG <mask>) has long had
+  // unreliable support in Safari/WebKit specifically — up to silently not
+  // applying at all on real iPhones (it worked fine in Chrome DevTools'
+  // phone emulation, which is still Chrome's own engine, not real WebKit,
+  // so it never actually tested this). Setting mask-image via inline style
+  // here overrides the shared CSS rule's mask: url(#...) for these two
+  // elements ONLY on mobile — desktop keeps using the SVG circles exactly
+  // as before, completely unaffected, since initHeroReveal never runs on a
+  // touch device (guarded above) and this only ever touches these elements
+  // from the mobile code path.
+  function buildMaskGradient(cx, cy, mainR, haloR, alphaMain, alphaHalo, blurPx) {
+    const p0 = Math.max(0, mainR);
+    const p1 = p0 + blurPx;
+    const p2 = Math.max(p1, haloR);
+    const p3 = p2 + blurPx;
+    return `radial-gradient(circle at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, rgba(0,0,0,${alphaMain}) 0px, rgba(0,0,0,${alphaMain}) ${p0.toFixed(1)}px, rgba(0,0,0,${alphaHalo}) ${p1.toFixed(1)}px, rgba(0,0,0,${alphaHalo}) ${p2.toFixed(1)}px, rgba(0,0,0,1) ${p3.toFixed(1)}px)`;
+  }
+  function setMask(el, gradient) {
+    el.style.maskImage = gradient;
+    el.style.webkitMaskImage = gradient;
+    el.style.maskRepeat = 'no-repeat';
+    el.style.webkitMaskRepeat = 'no-repeat';
+  }
+  function clearMask(el) {
+    el.style.maskImage = 'none';
+    el.style.webkitMaskImage = 'none';
+  }
+
   const PEAK_GRAY = 13;
   const HALO_RADIUS_MULT = 1.3; // was 1.4 — matches desktop's ratio between the big/small beam, per request
   const HALO_STRENGTH = 0.25;
   const HALO_COVER_GRAY = Math.round(255 * (1 - HALO_STRENGTH));
   const HALO_FADE_GRAY = Math.round(255 - (255 - PEAK_GRAY) * HALO_STRENGTH);
-  const MOBILE_BLUR = 24; // soft-edge transition width — see buildMaskGradient
+  const MOBILE_BLUR = 24; // soft-edge transition width, standing in for the old feGaussianBlur
 
   // fadeCircles (the portrait/cutout reveal — the visual "top layer") stay
   // at their existing size (mainR * TOP_LAYER_MULT, using the ORIGINAL
@@ -1531,7 +1599,13 @@ function initMobileTvPlaylist() {
   if (items.length) {
     const observer = new MutationObserver(centerCurrent);
     items.forEach((item) => observer.observe(item, { attributes: true, attributeFilter: ['class'] }));
-    centerCurrent();
+    // No initial centerCurrent() call here — calling it immediately on page
+    // load was the actual bug behind "site loads directly to Dallo TV":
+    // scrollIntoView() on an element that's off-screen (below the tall
+    // hero, before the user has scrolled at all) forces the page to jump
+    // straight to it. Now it only fires when the current item genuinely
+    // changes later (via the observer), by which point the user is
+    // actually looking at that section.
   }
 }
 

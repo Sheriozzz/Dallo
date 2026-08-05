@@ -23,17 +23,57 @@
         <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.6 0" />
       </filter>
 
-      <!-- The hero reveal used to live here as an SVG <mask> + 3 <circle>
-           elements, referenced from .hero-bg-cover/.hero-portrait via CSS
-           mask: url(#id). That technique — an HTML element referencing an
-           inline SVG <mask> — has long had unreliable support in Safari/
-           WebKit, up to silently not applying at all on real iPhones (it
-           worked fine in Chrome DevTools' phone emulation, which is still
-           Chrome's own rendering engine, not actual WebKit, so it never
-           actually tested this). Replaced with plain CSS mask-image
-           radial-gradients set directly by main.js — see initHeroReveal /
-           initMobileHeroReveal there, and .hero-bg-cover / .hero-portrait
-           in style.css. -->
+      <!-- Hero photo-reveal mask: the static Dallo_Hero.JPG background never
+           moves or rescales (that's what caused the old warping — each blob
+           was independently re-cropping its OWN copy of the photo every
+           frame). Instead, .hero-bg-cover (an opaque black div) sits on top
+           of the static photo and gets THIS mask: white = cover stays opaque
+           (photo hidden), black = cover is punched through (photo shows).
+           main.js only ever touches cx/cy/r on the 3 circles below — cheap
+           attribute writes, not CSS filter recalculation — so all the
+           blur/softness lives once, statically, in feGaussianBlur instead of
+           being recomputed on a large DOM region 60x/sec. Filter is applied
+           PER CIRCLE (not on a wrapping <g>) — a <g> filter's region is
+           computed off the bounding box of ALL 3 circles combined, which on
+           this much taller hero (and especially the mouse-hover mode, where
+           circles can range far from each other) can span a huge area,
+           making the blur far more expensive than it needs to be. Scoping
+           the filter to each circle keeps the rasterized region small and
+           fixed regardless of how far apart the circles drift. -->
+      <filter id="reveal-blur" x="-90%" y="-90%" width="280%" height="280%">
+        <!-- Region padding widened again (was -60%/220%) to match the much
+             bigger blur values now set dynamically by main.js (up to 52) —
+             a blur needs roughly 3x its stdDeviation in surrounding room or
+             it clips at the filter region's edge. -->
+        <feGaussianBlur id="reveal-blur-fe" stdDeviation="16" />
+      </filter>
+      <mask id="hero-reveal-mask" mask-type="luminance" maskUnits="objectBoundingBox" maskContentUnits="userSpaceOnUse">
+        <!-- oversized fixed rect so full coverage never depends on the
+             hero's actual pixel size resolving correctly under userSpaceOnUse -->
+        <rect x="-4000" y="-4000" width="8000" height="8000" fill="#ffffff" />
+        <circle id="reveal-c1" cx="0" cy="0" r="0" fill="#000000" filter="url(#reveal-blur)" />
+        <circle id="reveal-c2" cx="0" cy="0" r="0" fill="#000000" filter="url(#reveal-blur)" />
+        <circle id="reveal-c3" cx="0" cy="0" r="0" fill="#000000" filter="url(#reveal-blur)" />
+      </mask>
+
+      <!-- Fades the grayscale portrait ITSELF within the reveal spots (base
+           rect is white = portrait fully visible everywhere by default).
+           The circle fill is NOT fixed black/white — main.js sets it to a
+           mid-gray each frame (driven by brightnessEnv), so the portrait
+           only ever partially fades (never fully disappears) — that's what
+           keeps this subtler than the black layer's full reveal. Wherever
+           it fades, what's underneath (the real color photo, now aligned to
+           the exact same crop as the portrait) shows through — no duplicate
+           color image needed, since the color source was never the cutout
+           to begin with. Same cx/cy/r as reveal-c1/2/3 every frame, so both
+           reveals track the same spot. Filter applied per-circle, same
+           reasoning as above. -->
+      <mask id="hero-portrait-fade-mask" mask-type="luminance" maskUnits="objectBoundingBox" maskContentUnits="userSpaceOnUse">
+        <rect x="-4000" y="-4000" width="8000" height="8000" fill="#ffffff" />
+        <circle id="reveal-pf1" cx="0" cy="0" r="0" fill="#ffffff" filter="url(#reveal-blur)" />
+        <circle id="reveal-pf2" cx="0" cy="0" r="0" fill="#ffffff" filter="url(#reveal-blur)" />
+        <circle id="reveal-pf3" cx="0" cy="0" r="0" fill="#ffffff" filter="url(#reveal-blur)" />
+      </mask>
     </defs>
   </svg>
 
