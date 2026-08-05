@@ -1,0 +1,1208 @@
+/* Placeholder tokens — replace once we lock the design direction (palette,
+   type pairing, signature element) for Dallo's brand. */
+/* Self-hosted brand fonts. "Bebas Neue Pro" is a separate paid commercial
+   font (Fontfabric) — this uses the free, open-source, OFL-licensed
+   standard Bebas Neue (single Regular weight) as the closest legitimate
+   substitute. Swap the src below if the real Pro files are ever provided. */
+@font-face {
+  font-family: 'Bebas Neue';
+  src: url('/src/assets/fonts/BebasNeue-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Cascadia Mono Light';
+  src: url('/src/assets/fonts/CascadiaMono-Light.ttf') format('truetype');
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --color-bg: #000000;
+  --color-fg: #f4f1ea;
+  --color-accent: #cd010c; /* brand red — UI accent: ticket links, contact button */
+  --color-hero-tint: #cd010c; /* the hero's overall red color-grade */
+  --font-display: 'Bebas Neue', sans-serif; /* section titles */
+  --font-body: 'Cascadia Mono Light', monospace; /* everything else — nav, track/video titles, forms */
+}
+
+html { scroll-behavior: smooth; overflow-x: hidden; } /* overflow-x:hidden is a safety net against any element marginally exceeding the viewport width causing a page-wide horizontal scrollbar */
+body { overflow-x: hidden; max-width: 100%; }
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--color-bg);
+  color: var(--color-fg);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+.section { min-height: 100vh; padding: 6rem 2rem; position: relative; }
+
+/* ---------- Site nav (fixed, full-width, negative blend) ---------- */
+/* Flat row of 5 items (2 links, logo, 2 links) with justify-content:
+   space-between — with N items this distributes N-1 EQUAL gaps across the
+   full width automatically, so Tracks-Live, Live-logo, logo-Calendar, and
+   Calendar-Contact all end up the same distance apart, while Tracks and
+   Contact still land right at the screen edges (via the bar's own padding)
+   exactly like the original single-logo version did. */
+.site-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.75rem 2.5rem;
+  pointer-events: none; /* the bar itself is a click-through shell; each link opts back in below */
+}
+
+.site-nav > a {
+  pointer-events: auto;
+  color: #9f9d98; /* solid gray matching the visual weight of .track-card's off-white @ 0.65 opacity, computed directly (#f4f1ea x 0.65 on black) */
+  text-decoration: none;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  /* opacity intentionally left at 1 (not 0.65) — transparency dilutes a
+     blend mode's visual contrast, which is part of why the difference
+     inversion barely showed. Full opacity keeps it at full strength for
+     wherever it does pass over something bright (video thumbnails, the
+     lighter parts of the hero portrait, etc.) — there's no dedicated light
+     section on this page for it to invert against more dramatically, since
+     the whole site sits on black. */
+  mix-blend-mode: difference;
+  transition: color 0.2s ease;
+}
+.site-nav > a:hover { color: var(--color-fg); } /* was opacity:1 — a no-op now that the resting state is already full opacity; this brightens gray -> full foreground on hover instead */
+
+/* Hidden on desktop by default — only shown inside the mobile @media block
+   at the bottom of this file. Without this base rule, the button would
+   render with default browser button chrome as an unwanted 6th flex item
+   in .site-nav, breaking the 5-item space-between layout. */
+.nav-burger { display: none; }
+
+/* Same pattern — hidden on desktop by default, only shown inside the
+   mobile @media block. */
+.scroll-hint { display: none; }
+
+.site-logo-link {
+  cursor: pointer;
+  line-height: 0; /* removes inline-image baseline gap */
+  opacity: 0.85 !important; /* was 1 — 15% less; !important since the hover-opacity rule above targets all .site-nav > a and would otherwise fight this */
+}
+.site-logo {
+  height: 26px;
+  width: 100px; /* was auto — the hover-swap SVG has a slightly different
+                   aspect ratio, so auto width changed on hover and shifted
+                   the whole nav row (space-between redistributes gaps
+                   whenever any item's width changes). Fixed width +
+                   object-fit:contain means swapping images can never
+                   change the logo's footprint. */
+  object-fit: contain;
+  display: block;
+  mix-blend-mode: difference;
+  filter: brightness(0) saturate(100%) invert(1);
+}
+
+/* ---------- Hero ---------- */
+/* Height is derived from the image itself, same idea as the original 60vw
+   approach but now at full width: both Dallo_Hero.JPG and
+   Dallo_Hero_Cutout.png are 3712x5568 (h/w = 1.5), so at 100vw wide that
+   works out to 150vw tall — tall enough to show the ENTIRE image at full
+   width with zero cropping. The previous 100vh fixed height was cropping
+   hard (cover fit into a short box), which is why only the head was
+   visible. If the image changes again, only the 1.5 in this calc() needs
+   updating. */
+.section--hero {
+  height: calc(100vw * 1.5);
+  padding: 0;
+  overflow: hidden;
+  /* Isolates this section's layout/paint from the rest of the page — this
+     is a big, effects-heavy region (animated SVG masks, blur, grain), and
+     containment stops the browser from having to consider ancestor/sibling
+     repaint interactions on every frame, which matters more now that the
+     section is full image height instead of 100vh. */
+  contain: layout paint;
+}
+
+.defs-only { position: absolute; width: 0; height: 0; overflow: hidden; }
+
+/* Static, full-bleed red-lit photo. This NEVER gets a transform, filter, or
+   background-position change from JS — that per-frame re-cropping is what
+   caused the old "morphing" bug. It just sits here, always identical. Now
+   that the section's own height matches this image's aspect ratio exactly,
+   "cover" shows the whole photo with no cropping — background-position is
+   effectively a no-op here, left as a harmless default. */
+.hero-bg-photo {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background-image: url('/src/assets/images/Dallo_Hero.JPG');
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center top;
+}
+
+/* Opaque black cover, sitting directly on top of the static photo. Its own
+   pixels never change — what changes is #hero-reveal-mask (defined in the
+   defs-only SVG up top): 3 circles that main.js nudges via cx/cy/r each
+   frame. Wherever a circle sits, the mask goes black -> this cover becomes
+   transparent there -> the real photo underneath shows through. That's the
+   whole "light" effect: a literal reveal, not a rendered glow, and cheap
+   because only 3 SVG attributes change per frame (no CSS filter/blur
+   recalculated on a big DOM region every tick, which is what made the old
+   version heavy). */
+.hero-bg-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: #000000;
+  mask: url(#hero-reveal-mask);
+  -webkit-mask: url(#hero-reveal-mask);
+  mask-mode: luminance;
+  /* Hints the browser to give this its own compositor layer, since its mask
+     is rewritten every frame — without this some browsers repaint it as
+     part of a larger shared layer, which got noticeably more expensive once
+     this section became much taller. */
+  will-change: mask-position;
+}
+
+/* Blue tint sits BELOW the portrait now, so it blends with the bg + aurora
+   behind it, but not with the portrait drawn on top of it — the model stays
+   plain grayscale (see .hero-portrait's own filter: grayscale(1)) while
+   everything around it gets the blue color-grade. */
+.hero-color-filter {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: var(--color-hero-tint);
+  mix-blend-mode: color;
+  opacity: 0.22; /* lowered from 0.34 — blobs are already red now, so this only needs to unify stray tones, not recolor */
+  pointer-events: none;
+}
+
+.hero-portrait-wrap {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+}
+
+/* Fills the same 100vh box as .hero-bg-photo via object-fit: cover, top-
+   anchored the same way (see .hero-bg-photo's comment on why "top" not
+   "center") so the two stay aligned. */
+.hero-portrait {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  filter: grayscale(1);
+  /* This is the actual reveal on the cutout: #hero-portrait-fade-mask
+     partially fades THIS image (not a duplicate color copy — the cutout
+     file is genuinely grayscale, there's no color in it to reveal). Where
+     it fades, what's directly behind it (the real color photo, aligned to
+     the identical crop) shows through instead. main.js writes the same
+     cx/cy/r as reveal-c1/2/3 to this mask's circles every frame, so it
+     tracks the same spot as the black-layer reveal, and sets the circles'
+     fill to a mid-gray (not black) so the portrait only ever partially
+     fades — that's what keeps it subtler than the black cover's full
+     reveal. */
+  mask: url(#hero-portrait-fade-mask);
+  -webkit-mask: url(#hero-portrait-fade-mask);
+  mask-mode: luminance;
+  will-change: mask-position;
+}
+
+.visualizer-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 4; pointer-events: none; }
+
+/* Fades the last 15% of the hero to solid black so it blends into the
+   Work section below rather than cutting off abruptly. Sits above every
+   other hero layer (portrait, aurora, canvas, grain). */
+.hero-bottom-fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 20%;
+  z-index: 7;
+  background: linear-gradient(to bottom, transparent, #000000 90%);
+  pointer-events: none;
+}
+
+
+.audio-player {
+  position: fixed;
+  bottom: 2rem;
+  right: 2rem;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.audio-player.is-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.audio-player__hint {
+  font-size: 0.6rem;
+  line-height: 1.35;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.35;
+  animation: audioHintFlash 2.6s ease-in-out infinite;
+}
+@keyframes audioHintFlash {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 0.9; }
+}
+.audio-player__mute {
+  background: transparent;
+  border: 1px solid rgba(244, 241, 234, 0.3);
+  border-radius: 50%;
+  width: 36px;
+  height: 36px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-fg);
+  cursor: pointer;
+  transition: border-color 0.2s, opacity 0.2s;
+}
+.audio-player__mute:hover { border-color: rgba(244, 241, 234, 0.7); }
+/* icon-muted shows while muted, icon-unmuted shows once sound is on */
+.audio-player__mute .icon-unmuted { display: none; }
+.audio-player__mute.is-muted .icon-muted { display: block; }
+.audio-player__mute.is-muted .icon-unmuted { display: none; }
+.audio-player__mute:not(.is-muted) .icon-muted { display: none; }
+.audio-player__mute:not(.is-muted) .icon-unmuted { display: block; }
+
+/* ---------- Featured Tracks (carousel) ---------- */
+.section--featured {
+  /* was 10rem — standardized to the same 6rem baseline every other section
+     uses (see task 6). The carousel's own inner padding on
+     .track-carousel__track (4rem top / 5rem bottom, further down) is what
+     actually protects the enlarged/tilted center card from clipping — this
+     outer padding is just inter-section spacing, so tightening it here is
+     safe. */
+  padding: 6rem 0;
+  overflow-x: clip;
+  overflow-y: visible;
+}
+.section--featured .section-heading {
+  padding: 0 2rem;
+}
+
+.track-carousel {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-top: 80px; /* was cut off by the section's top edge when the
+                        centered track tilted on hover */
+}
+
+/* Scoped wrapper around just the list (not the nav buttons) — the fade
+   overlays below are sized to this.
+   overflow:hidden is needed to clip the +-3 buffer slots horizontally, but
+   CSS won't let one axis be hidden and the other visible (setting one to
+   hidden forces the other to auto). So the box is inflated vertically with
+   padding and pulled back with an equal negative margin: the clip edge now
+   sits far above/below the cards, leaving the scaled + tilted center card
+   room to overflow upward without being sliced, while horizontal clipping
+   still works. */
+.track-carousel__viewport {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 160px 0;
+  margin: -160px 0;
+}
+
+/* Dark fade at each side of the list so partially-visible edge cards fade
+   into the background instead of cutting off abruptly. pointer-events:none
+   so clicking a side card to select it still works underneath them. */
+.track-carousel__fade {
+  position: absolute;
+  top: 160px; /* matches the viewport's vertical padding so the fade covers
+                 the card area, not the inflated clip padding */
+  bottom: 160px;
+  width: 140px;
+  z-index: 2;
+  pointer-events: none;
+}
+.track-carousel__fade--left {
+  left: 0;
+  background: linear-gradient(to right, #000000 0%, rgba(0, 0, 0, 0) 100%);
+}
+.track-carousel__fade--right {
+  right: 0;
+  background: linear-gradient(to left, #000000 0%, rgba(0, 0, 0, 0) 100%);
+}
+
+/* No more native scrolling — this is a fixed row of slots whose CONTENT
+   rotates (see main.js), not a scroll container. justify-content:center
+   plus every slot sharing the same width is what makes the center slot
+   land exactly in the middle, reliably, instead of depending on scroll
+   position math. */
+.track-carousel__track {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2.5rem;
+  padding: 4rem 2rem 5rem;
+  will-change: transform;
+}
+
+.track-slot { flex: 0 0 auto; }
+
+.track-card {
+  width: 320px;
+  cursor: pointer;
+  text-decoration: none;
+  color: var(--color-fg);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transition: transform 0.4s ease, opacity 0.4s ease;
+  /* transform-origin left at its default (center) throughout — a previous
+     version used bottom-right for the hover tilt, but that also affected
+     the permanent .is-center scale(1.22) below, growing it asymmetrically
+     toward the upper-left and breaking horizontal centering. Hover is now a
+     plain center-origin rotate, see further down. */
+  opacity: 0.72;
+}
+
+.track-card__cover {
+  width: 320px;
+  height: 320px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.55));
+  transition: filter 0.4s ease;
+}
+
+/* Dynamic glow: set from JS once a cover's most-prominent colors are
+   extracted (--glow-color, already alpha-reduced there). Falls back to
+   nothing (just the neutral shadow above) if extraction fails. */
+.track-card__cover.has-glow {
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.55)) drop-shadow(0 14px 26px var(--glow-color, transparent));
+}
+
+.track-card__title {
+  margin-top: 1.25rem;
+  text-align: center;
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  opacity: 0.85;
+}
+
+/* "• Listen Now" hint — only ever shown on hover of the CENTER card (see
+   the .is-center:hover selector further down). Follows the cursor within
+   the card's own bounds (left/top set on mousemove in main.js) rather than
+   sitting at a fixed spot — only opacity transitions, position snaps
+   instantly so it doesn't lag behind the cursor. */
+.track-card { position: relative; }
+.track-card__hint {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -140%); /* sits just above the cursor point */
+  opacity: 0;
+  pointer-events: none;
+  color: var(--color-fg);
+  background: rgba(0, 0, 0, 0.65);
+  padding: 0.4rem 1rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  transition: opacity 0.2s ease;
+}
+
+/* The center slot (offset 0, fixed in JS) is enlarged and fully opaque —
+   the "even bigger" middle highlight. transform-origin is the default
+   center here, so it grows evenly in all directions and stays visually
+   centered in its slot. */
+.track-card.is-center {
+  transform: scale(1.22);
+  opacity: 1;
+  z-index: 2;
+}
+
+/* Hover: plain 5° clockwise tilt, rotating from the card's own center —
+   no scale change, no corner-origin shift, no vertical movement. Previous
+   versions combined rotation with a scale bump and a bottom-right pivot,
+   which read as the card "moving" rather than just tilting in place. */
+.track-card:hover {
+  opacity: 1;
+  transform: rotate(5deg);
+}
+.track-card.is-center:hover {
+  /* keep the permanent center enlargement, just add the tilt on top —
+     both apply around the default center origin, so it doesn't shift position */
+  transform: scale(1.22) rotate(5deg);
+}
+.track-card.is-center:hover .track-card__hint {
+  opacity: 1;
+}
+.track-card:hover .track-card__cover.has-glow {
+  filter: drop-shadow(0 22px 40px rgba(0, 0, 0, 0.6)) drop-shadow(0 16px 30px var(--glow-color, transparent));
+}
+
+/* Shared arrow icon, used everywhere a directional arrow appears (Tracks
+   nav, TV playlist nav, hero scroll hint). Uses CSS mask instead of a plain
+   <img> so it always renders in whichever color the surrounding button/
+   element specifies (currentColor) — reliable regardless of the SVG file's
+   own internal fill color, and recolors automatically on hover/etc.
+   Corrected assumption: Arrow.svg points LEFT by default (the initial
+   "points right" guess had every direction backwards) — every rotation
+   below is relative to that. If it's ever swapped for a different asset,
+   every rotate() value here needs the same fixed offset added to it. */
+.nav-arrow-icon {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  background-color: currentColor;
+  mask-image: url('/src/assets/images/Arrow.svg');
+  -webkit-mask-image: url('/src/assets/images/Arrow.svg');
+  mask-size: contain;
+  -webkit-mask-size: contain;
+  mask-repeat: no-repeat;
+  -webkit-mask-repeat: no-repeat;
+  mask-position: center;
+  -webkit-mask-position: center;
+}
+.track-carousel__nav--prev .nav-arrow-icon { transform: rotate(0deg); } /* left */
+.track-carousel__nav--next .nav-arrow-icon { transform: rotate(180deg); } /* right */
+.tv-playlist__nav--up .nav-arrow-icon { transform: rotate(90deg); } /* up */
+.tv-playlist__nav--down .nav-arrow-icon { transform: rotate(-90deg); } /* down */
+
+/* Tracks arrows doubled in size (applies to both desktop and mobile, since
+   both share .nav-arrow-icon's 16px base). */
+.track-carousel__nav .nav-arrow-icon { width: 32px; height: 32px; }
+
+.track-carousel__nav {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  margin: -8px 0.5rem 0; /* the -8px corrects for .track-carousel__track's asymmetric padding (4rem top / 5rem bottom) — that 16px difference shifts the cards' visual center 8px above the row's geometric center, which is what align-items:center on its own aligns to */
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 3;
+  transition: filter 0.2s;
+}
+.track-carousel__nav:hover {
+  filter: brightness(1.25); /* 25% brighter, still red — no border/background change anymore */
+}
+
+@media (max-width: 640px) {
+  .track-card, .track-card__cover { width: 230px; }
+  .track-card__cover { height: 230px; }
+  /* nav buttons must stay visible here now — there's no native scroll/swipe
+     to fall back on anymore, clicking is the only way to navigate */
+}
+
+/* ---------- Shared section heading ---------- */
+.section-heading { font-family: var(--font-display); font-size: clamp(2rem, 5vw, 3.5rem); margin-bottom: 3rem; }
+
+/* ---------- Live Events (TV player) ---------- */
+.section--live { text-align: center; }
+.section--live .section-heading { text-align: left; }
+/* .tv-stage no longer needs its own margin-top — the unified
+   .section-heading margin-bottom (3rem) below now handles this
+   consistently with every other section, instead of a one-off band-aid. */
+
+.tv-stage {
+  position: relative;
+  display: flex;
+  justify-content: center; /* TV is centered on its own now — the playlist
+                               attaches to its right edge via absolute
+                               positioning below, so it can't pull the TV
+                               off-center */
+}
+
+/* Simulated ambient glow — a "TV lit in a dark room" effect. Can't actually
+   sample the real YouTube video's live colors (cross-origin iframes block
+   canvas pixel access — a hard browser security boundary), so this is a
+   slow, tasteful color cycle instead of a literal match (see initTvAura in
+   main.js). Sits behind .tv-wrap purely via DOM order (comes first, no
+   z-index needed) — kept deliberately subtle: heavy blur, low opacity. */
+.tv-aura {
+  position: absolute;
+  inset: -14%;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: 0.32;
+  pointer-events: none;
+  background: radial-gradient(ellipse 60% 55% at 50% 50%, var(--aura-color, #ffffff), transparent 70%);
+  transition: background 0.4s ease; /* eases the white <-> blue swap during a channel switch */
+}
+
+.tv-wrap {
+  position: relative;
+  width: min(684px, 82.8vw); /* was min(760px, 92vw) — 10% smaller */
+  /* height is set via JS (sizeTvWrap in main.js) as an explicit pixel
+     value computed from the actual rendered width x the PNG's real
+     1336x1238 ratio. Both the padding-bottom-percentage hack and the CSS
+     aspect-ratio property have known cross-browser inconsistencies when
+     the element is a flex item (which this is, inside .tv-stage) for
+     resolving percentage-height absolutely-positioned children — an
+     explicit pixel height sidesteps that category of bug entirely. */
+}
+
+/* The frame PNG renders ON TOP of the screen; its screen area is
+   transparent so the video shows through. pointer-events:none lets clicks
+   pass through to the iframe (play button etc). object-fit:contain is a
+   safety net so even a slight rounding mismatch in the JS-computed height
+   above can never visibly stretch the image. brightness(0.85) = 15% darker. */
+.tv-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: brightness(0.85);
+  display: block;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* The physical screen hole, measured from the PNG's actual transparent
+   region: left 8.46%, top 9.13%, 83.38% x 66.07% (4:3-ish, ratio 1.36).
+   Black background = the requested letterboxing above/below the 16:9 video. */
+.tv-screen {
+  position: absolute;
+  left: 8.46%;
+  top: 9.13%;
+  width: 83.38%;
+  height: 66.07%;
+  background: #000;
+  z-index: 1;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+
+.tv-screen iframe,
+.tv-video-frame {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+/* Shared positioning context for the iframe + its grain overlay, so the
+   canvas covers exactly the video rectangle — not the black letterbox bars
+   above/below it inside .tv-screen. */
+.tv-video-frame {
+  position: relative;
+}
+.tv-video-frame iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+/* Same per-frame film-grain technique as the hero canvas (a small noise
+   tile redrawn at a random offset every frame via 'overlay' blending) —
+   see initTvGrain/drawTvGrain in main.js. Sits above the video, below the
+   channel-switch effect so a switch still fully covers it. */
+.tv-grain-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+}
+
+/* --- Channel-switch effect: blue screen + dark strip + scanlines --- */
+.tv-switch-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  background:
+    /* fine scanlines over the blue, like the reference photo */
+    repeating-linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.14) 0px,
+      rgba(0, 0, 0, 0.14) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    radial-gradient(ellipse 120% 90% at 50% 50%, #1d5df2 0%, #0d2fd0 75%, #0a23a8 100%);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.12s linear, visibility 0s 0.12s;
+}
+.tv-switch-fx.is-active {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.05s linear;
+}
+
+/* The dark horizontal band rolling upward through the picture */
+.tv-switch-fx__strip {
+  position: absolute;
+  left: -5%;
+  right: -5%;
+  height: 24%;
+  background: linear-gradient(
+    to bottom,
+    rgba(6, 10, 60, 0) 0%,
+    rgba(6, 10, 60, 0.85) 18%,
+    rgba(4, 6, 40, 0.9) 55%,
+    rgba(6, 10, 60, 0) 100%
+  );
+  animation: tvStripRoll 1.1s linear infinite;
+}
+@keyframes tvStripRoll {
+  from { top: 110%; }
+  to { top: -34%; }
+}
+
+/* Green OSD label, top-left — pixel-y monospace with a slight glow, like
+   an old Sony's channel indicator. Shown ~3s per switch (JS-driven). */
+.tv-label {
+  position: absolute;
+  top: 7%;
+  left: 6%;
+  z-index: 4;
+  font-family: 'Courier New', monospace;
+  font-weight: 700;
+  font-size: clamp(1.1rem, 3.2vw, 1.9rem);
+  letter-spacing: 0.22em;
+  color: #46e85c;
+  text-shadow: 0 0 6px rgba(70, 232, 92, 0.75), 2px 0 0 rgba(70, 232, 92, 0.28);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.1s linear, visibility 0s 0.1s;
+}
+.tv-label.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.05s linear;
+}
+
+/* --- Playlist: attached to the TV's right edge, scroll-limited with
+   up/down nav (there are more videos than fit at once) --- */
+.tv-playlist-wrap {
+  position: absolute;
+  top: 50%;
+  left: 100%;
+  transform: translateY(-50%);
+  margin-left: 4.5rem; /* was 2rem — further from the TV */
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  z-index: 5;
+}
+
+.tv-playlist {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  width: 170px;
+  max-height: 320px; /* roughly 3 items — the rest are reached via the nav buttons */
+  overflow-y: auto;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  /* Vertical fade at the top/bottom edges, same idea as the mobile
+     horizontal fade below (matching this list's own vertical scroll axis).
+     Explicit desktop addition per request — mobile's own @media rule
+     further down overrides this with a horizontal version there. */
+  mask-image: linear-gradient(to bottom, transparent 0, black 15px, black calc(100% - 15px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, black 15px, black calc(100% - 15px), transparent 100%);
+}
+.tv-playlist::-webkit-scrollbar { display: none; }
+
+.tv-playlist__item {
+  width: 100%;
+  flex: 0 0 auto;
+  cursor: pointer;
+  border: 2px solid transparent;
+  transition: border-color 0.25s ease, transform 0.25s ease, opacity 0.25s ease;
+  opacity: 0.65;
+}
+.tv-playlist__item img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  display: block;
+}
+.tv-playlist__item span {
+  display: block;
+  margin-top: 0.5rem;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  letter-spacing: 0.03em;
+  opacity: 0.85;
+  /* real YouTube titles can run long — clip to 2 lines rather than
+     stretching the card */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tv-playlist__item:hover {
+  opacity: 1;
+  transform: translateX(4px);
+}
+.tv-playlist__item.is-current {
+  opacity: 1;
+  border-color: var(--color-accent);
+}
+.tv-playlist__item.is-current span { color: var(--color-accent); }
+
+.tv-playlist__nav {
+  width: 34px;
+  height: 34px;
+  border: none;
+  background: none;
+  color: var(--color-accent);
+  cursor: pointer;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: filter 0.2s;
+}
+.tv-playlist__nav:hover {
+  filter: brightness(1.25);
+}
+
+@media (max-width: 1150px) {
+  /* was 900px — too low. TV (max 684px) + gap (4.5rem) + playlist (170px)
+     can exceed the viewport well above 900px, which is what caused
+     page-wide horizontal overflow at moderate desktop widths. */
+  .tv-stage { flex-direction: column; align-items: center; gap: 2rem; }
+  .tv-playlist-wrap {
+    position: static;
+    transform: none;
+    margin-left: 0;
+  }
+}
+
+/* ---------- Events ---------- */
+/* min-height:100vh (from the generic .section rule) was forcing a full
+   viewport of empty space regardless of how few dates existed, which is
+   also most of why the gap before Contact looked so large. Overriding to
+   hug actual content — it'll naturally grow taller as more dates are added,
+   nothing needs to change here for that. Bottom padding trimmed too, and
+   the gap between the heading and the first date increased as asked. */
+.section--events {
+  min-height: auto;
+  padding-bottom: 2.5rem;
+}
+.section--events .section-heading { margin-bottom: 3.5rem; }
+
+.events-list { list-style: none; display: flex; flex-direction: column; gap: 1rem; }
+.events-list__item { display: flex; gap: 1.5rem; align-items: center; padding-bottom: 1rem; border-bottom: 1px solid rgba(244,241,234,0.15); }
+
+/* Red square button, black text — was a plain text link */
+.events-list__link {
+  margin-left: auto;
+  background: var(--color-accent);
+  color: #000000;
+  text-decoration: none;
+  font-weight: 600;
+  padding: 0.6rem 1.4rem;
+  border-radius: 0;
+  flex: 0 0 auto;
+}
+
+/* ---------- Contact ---------- */
+/* No more text-align:center here — heading goes back to left-aligned like
+   every other section's title. padding-top still reverts to the unified
+   6rem standard (see task 6) — no override needed for that either. */
+
+.contact-description {
+  max-width: 560px;
+  margin: 0 0 2rem; /* was "0 auto 2rem" (block-centered) — back to left-positioned */
+  text-align: left;
+  opacity: 0.8;
+  line-height: 1.5;
+}
+
+.contact-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 560px;
+  text-align: left;
+}
+.contact-form input,
+.contact-form textarea {
+  background: transparent;
+  border: 1px solid rgba(244,241,234,0.3);
+  color: var(--color-fg);
+  padding: 0.75rem 1rem;
+  font-family: var(--font-body);
+}
+.contact-form textarea { min-height: 120px; resize: vertical; }
+.contact-form button {
+  align-self: flex-start;
+  background: var(--color-accent);
+  color: var(--color-bg);
+  border: none;
+  padding: 0.75rem 2rem;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.contact-success {
+  max-width: 560px;
+  margin: 0.75rem 0 0; /* was "0.75rem auto 0" — back to left-positioned */
+  color: var(--color-accent);
+  font-size: 1.1rem;
+  white-space: nowrap;
+}
+
+.contact-links {
+  display: flex;
+  flex-wrap: wrap; /* 6 links now — wraps on narrow screens instead of overflowing */
+  gap: 1rem 1.5rem;
+  margin-top: 2.5rem; /* breathing room below the form/success message */
+}
+.contact-links a {
+  color: var(--color-fg);
+  opacity: 0.65; /* matches the same gray weight used elsewhere (nav, unselected tracks) */
+  text-decoration: none;
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: opacity 0.2s ease;
+}
+.contact-links a:hover { opacity: 1; }
+
+/* ---------- Site footer ---------- */
+.site-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2rem 2.5rem;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  opacity: 0.6;
+}
+.site-footer a {
+  color: inherit;
+  text-decoration: none;
+  transition: opacity 0.2s ease;
+}
+.site-footer a:hover { opacity: 0.75; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* ===========================================================================
+   MOBILE — everything below is scoped inside this single media query, so
+   none of it can ever apply on desktop. Desktop CSS above is untouched.
+   =========================================================================== */
+@media (max-width: 768px) {
+
+  /* ---------- Consistent section spacing ---------- */
+  /* The base .section rule (min-height: 100vh) forces every section to be
+     at least a full screen tall, padding included — fine when a section's
+     content naturally fills close to that, but the single-row Tracks
+     carousel is much shorter, so the section was stretching well past its
+     own content and leaving a large forced gap before Live/TV even began.
+     Removing the min-height on mobile lets every section's height hug its
+     actual content, so the gap between any two sections becomes just their
+     shared padding (the same uniform 6rem top+bottom from the base rule) —
+     consistent everywhere, matching whatever Calendar→Contact already had. */
+  .section { min-height: auto; }
+
+  /* ---------- Hero: fill the full screen, add a scroll-down hint ---------- */
+  /* Desktop's height (calc(100vw * 1.5)) intentionally shows the whole tall
+     photo uncropped — on a narrow phone that comes out shorter than the
+     actual viewport, so the next section (Tracks) was already visible on
+     first load instead of the hero filling the screen. Overriding to a
+     real full-screen height here (dvh where supported, with a vh fallback
+     for browsers that don't understand dvh) means the background/portrait
+     cover-fit crops instead of showing the whole image — an intentional
+     tradeoff for "fills the screen" over "nothing cropped" on mobile. */
+  .section--hero {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .scroll-hint {
+    display: block;
+    position: absolute;
+    left: 50%;
+    bottom: 28px;
+    z-index: 6;
+    transform: translateX(-50%);
+    pointer-events: none;
+    color: rgba(244, 241, 234, 0.55);
+  }
+  .scroll-hint .nav-arrow-icon {
+    width: 18px;
+    height: 18px;
+    transform: rotate(-90deg); /* down */
+    animation: scrollHintBounce 1.8s ease-in-out infinite;
+  }
+  @keyframes scrollHintBounce {
+    0%, 100% { transform: translate(0, 0) rotate(-90deg); opacity: 0.55; }
+    50% { transform: translate(0, 6px) rotate(-90deg); opacity: 1; }
+  }
+
+  /* ---------- Tracks & TV: remove the "hidden frame" (properly) ---------- */
+  /* Two separate things were creating the inset, and my last pass only
+     fixed one of them:
+     1. The base .section rule's 2rem horizontal padding — now zeroed
+        entirely for these two sections (not just shrunk), so the
+        scrollable row can reach the TRUE screen edge. Padding is restored
+        just on the headings below so the text itself doesn't touch the edge.
+     2. The nav arrow buttons were flex SIBLINGS of the scrollable content,
+        consuming their own ~30-40px of width at each edge and pushing the
+        actual viewport/list inward before the 15px fade even started. Both
+        are now absolutely-positioned overlays instead — pinned to the true
+        edges, sitting on top of the content rather than sharing layout
+        space with it, so the fade underneath can finally start right at
+        the screen edge as requested. */
+  .section--featured,
+  .section--live {
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .section--featured .section-heading,
+  .section--live .section-heading {
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
+  }
+
+  .track-carousel__nav {
+    position: absolute;
+    top: calc(50% - 8px); /* same correction as desktop — see .track-carousel__nav's margin comment */
+    transform: translateY(-50%);
+    z-index: 3; /* above the fade (z-index:2) */
+  }
+  .track-carousel__nav--prev { left: 4px; }
+  .track-carousel__nav--next { right: 4px; }
+
+  .tv-playlist__nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 3;
+  }
+  .tv-playlist__nav--up { left: 4px; }
+  .tv-playlist__nav--down { right: 4px; }
+
+  /* ---------- Tracks: bring side cards closer so they visibly peek in ---------- */
+  /* Existing 640px rule (further down, pre-existing) sets card width down
+     to 230px on small screens but leaves the desktop gap (2.5rem) and fade
+     width (140px) untouched — on a ~390px phone viewport, that gap ate most
+     of the little side space available, and the 140px fade then covered
+     whatever sliver was left, making neighbors essentially invisible. */
+  .track-carousel__track { gap: 0.9rem; }
+
+  /* The 80px margin-top on .track-carousel (desktop CSS) was specifically
+     for a hover-tilt overflow concern that doesn't apply on touch — it
+     doubled the gap under "Featured Tracks" (3rem heading margin + 80px)
+     compared to other sections like TV, which rely on just the heading's
+     own margin. Zeroing it here matches that same pattern. */
+  .track-carousel { margin-top: 0; }
+  .track-carousel__fade { width: 15px; } /* matches the TV playlist fade below */
+
+  /* ---------- Nav: burger menu + scroll gradient ---------- */
+  .site-nav { padding: 1.25rem 1.5rem; }
+
+  /* Gradient backdrop behind the bar, faded in once scrolled — a plain
+     mix-blend-mode nav reads fine over the hero's mostly-dark background,
+     but loses legibility over lighter content further down the page. */
+  .site-nav::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, rgba(0, 0, 0, 0.85), transparent);
+    opacity: 0;
+    transition: opacity 0.3s ease;
+    pointer-events: none;
+  }
+  .site-nav.is-scrolled::before { opacity: 1; }
+
+  /* Individual links hidden by default — burger controls them. Only 4 of
+     the 5 direct children of .site-nav are targeted (:not(.site-logo-link)
+     leaves the logo alone), so the DOM itself never needs restructuring. */
+  .site-nav > a:not(.site-logo-link) { display: none; }
+
+  .nav-burger {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+    width: 34px;
+    height: 34px;
+    background: none;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    pointer-events: auto;
+  }
+  .nav-burger span {
+    display: block;
+    width: 22px;
+    height: 2px;
+    background: var(--color-fg);
+    mix-blend-mode: difference;
+    transition: transform 0.25s ease, opacity 0.25s ease;
+  }
+
+  /* Open state: .site-nav itself becomes the full-screen menu (only
+     possible here, inside this media query + this class combination —
+     .is-menu-open is only ever added by mobile JS, so it can never exist
+     on a desktop viewport). */
+  .site-nav.is-menu-open {
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 2.4rem;
+    height: 100vh;
+    background: #000;
+    pointer-events: auto;
+  }
+  .site-nav.is-menu-open::before { opacity: 0; } /* no gradient needed — background is already solid */
+  .site-nav.is-menu-open .site-logo-link { display: none; }
+  .site-nav.is-menu-open > a:not(.site-logo-link) {
+    display: block;
+    font-size: 1.15rem;
+  }
+
+  /* Burger becomes an X — pinned back to its original top-right spot since
+     .site-nav's own layout just changed to a centered column above. */
+  .site-nav.is-menu-open .nav-burger {
+    position: fixed;
+    top: 1.4rem;
+    right: 1.5rem;
+  }
+  .site-nav.is-menu-open .nav-burger span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+  .site-nav.is-menu-open .nav-burger span:nth-child(2) { opacity: 0; }
+  .site-nav.is-menu-open .nav-burger span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+
+  /* ---------- Live/TV: bigger, playlist as horizontal swipe ---------- */
+  .tv-wrap { width: min(752px, 91vw); } /* was min(684px, 82.8vw) — 10% bigger */
+
+  /* .tv-playlist-wrap is a CHILD of .tv-wrap, not a sibling in .tv-stage —
+     and .tv-wrap's height is pinned by JS (sizeTvWrap) to match only the TV
+     frame image. The 1150px breakpoint's position:static made this flow
+     from y=0 of that box, same as the TV image itself (which is absolutely
+     positioned and doesn't reserve flow space) — so it rendered starting
+     right behind the TV, not below it, regardless of margin-top. Overriding
+     back to position:absolute with top:100% anchors it to the TV's actual
+     bottom edge (100% of .tv-wrap's real height) no matter what that height
+     computes to, then margin-top adds the requested extra gap on top of that. */
+  .tv-playlist-wrap {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 70px 0 0; /* was 100px — moved up another 30px per request */
+    flex-direction: row;
+    align-items: center;
+    gap: 0.6rem;
+    /* .tv-playlist-wrap is a CHILD of .tv-wrap, which is itself capped at
+       91vw (narrower than the screen) — width:100% here was 100% of THAT,
+       not the true viewport, so the playlist could never reach the real
+       edge no matter what else was fixed. 100vw + left:50% + this
+       transform is the standard breakout: spans the full viewport width,
+       centered, regardless of the narrower parent it's nested inside. */
+    width: 100vw;
+  }
+  .tv-playlist {
+    flex-direction: row;
+    width: 100%;
+    max-width: 100%;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x mandatory;
+    gap: 0.9rem;
+    padding-bottom: 0.25rem;
+    /* Fades the edges of the scrollable row to transparent instead of an
+       abrupt hard clip (which read as flat black blocks against the page's
+       black background) — mask-based, so no extra DOM elements needed. */
+    mask-image: linear-gradient(to right, transparent 0, black 15px, black calc(100% - 15px), transparent 100%);
+    -webkit-mask-image: linear-gradient(to right, transparent 0, black 15px, black calc(100% - 15px), transparent 100%);
+  }
+  .tv-playlist__item {
+    width: 130px;
+    scroll-snap-align: center;
+  }
+  /* Re-purposed as left/right arrows for the horizontal swipe list —
+     same red color as everywhere else now (inherited from the desktop
+     rule), just a smaller touch target here.
+     Overrides the desktop up/down rotation (see .nav-arrow-icon rules near
+     .track-carousel__nav) since this list scrolls horizontally on mobile. */
+  .tv-playlist__nav {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+    /* Nudges the button up within the flex row — each item is
+       thumbnail+label stacked, so the row's flex cross-axis center (which
+       align-items:center on .tv-playlist-wrap aligns to) sits lower than
+       the thumbnails' own visual center. This is an estimate based on the
+       label's approximate height (title lengths vary); adjust if it's
+       still slightly off once you see it live. */
+    margin-top: -8px;
+  }
+  .tv-playlist__nav--up .nav-arrow-icon { transform: rotate(0deg); } /* left */
+  .tv-playlist__nav--down .nav-arrow-icon { transform: rotate(180deg); } /* right */
+  /* 30% bigger than the shared 16px base (16 * 1.3 ≈ 21px), per request —
+     smaller bump than the Tracks arrows' full doubling. */
+  .tv-playlist__nav .nav-arrow-icon { width: 21px; height: 21px; }
+
+  /* .tv-playlist-wrap is absolutely positioned (see above), so it doesn't
+     push the next section down on its own — this reserves real space for
+     it: 100px gap + roughly the row's own height + a little breathing room. */
+  /* Recomputed properly instead of the earlier oversized guess: playlist
+     extends ~70px (margin-top) + ~112px (row: ~73px thumbnail + label) =
+     ~182px below .tv-wrap's own bottom edge. The base .section rule already
+     contributes 96px of padding-bottom on its own, so only the remainder
+     (~86px) needs adding here to bring the total up to that ~182px — any
+     more than that was just extra dead space beyond what's needed. */
+  /* Corrected — my previous value (86px) only just barely cleared the
+     playlist, giving it a much smaller trailing gap than the "standard"
+     (Events→Contact) spacing used everywhere else. The "standard" is
+     ~192px: two sections' base 6rem (96px) padding stacking together with
+     no other override involved. Since Events' own 96px top padding still
+     applies after this section ends, this only needs to cover the other
+     96px — but measured from the PLAYLIST's bottom edge (~182px below
+     .tv-wrap: ~70px margin + ~112px row), not from .tv-wrap's own edge
+     like the base padding assumes. So: 182px (clear the playlist) + 96px
+     (this section's share of the standard gap) = 278px. */
+  .section--live { padding-bottom: 278px; } /* was 86px */
+}

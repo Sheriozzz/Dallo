@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dallo — Composer</title>
+  <meta name="description" content="Dallo — Egyptian music composer. Original scores, live performances, upcoming shows." />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+
+  <!-- SVG filter defs — used by the grain overlay. width/height=0, purely a
+       definitions container, renders nothing itself. -->
+  <svg class="defs-only" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <filter id="grain-filter">
+        <!-- Unused — grain is back to the canvas-based mechanism in main.js
+             (initVisualizer/drawCanvasGrain), restored verbatim from an
+             older working version per request. Left this filter def here
+             in case it's wanted again later; nothing currently references
+             it via .grain-overlay (removed below). -->
+        <feTurbulence id="grain-turbulence" type="fractalNoise" baseFrequency="1.2" numOctaves="4" stitchTiles="stitch" result="noise" />
+        <feColorMatrix in="noise" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.6 0" />
+      </filter>
+
+      <!-- Hero photo-reveal mask: the static Dallo_Hero.JPG background never
+           moves or rescales (that's what caused the old warping — each blob
+           was independently re-cropping its OWN copy of the photo every
+           frame). Instead, .hero-bg-cover (an opaque black div) sits on top
+           of the static photo and gets THIS mask: white = cover stays opaque
+           (photo hidden), black = cover is punched through (photo shows).
+           main.js only ever touches cx/cy/r on the 3 circles below — cheap
+           attribute writes, not CSS filter recalculation — so all the
+           blur/softness lives once, statically, in feGaussianBlur instead of
+           being recomputed on a large DOM region 60x/sec. Filter is applied
+           PER CIRCLE (not on a wrapping <g>) — a <g> filter's region is
+           computed off the bounding box of ALL 3 circles combined, which on
+           this much taller hero (and especially the mouse-hover mode, where
+           circles can range far from each other) can span a huge area,
+           making the blur far more expensive than it needs to be. Scoping
+           the filter to each circle keeps the rasterized region small and
+           fixed regardless of how far apart the circles drift. -->
+      <filter id="reveal-blur" x="-90%" y="-90%" width="280%" height="280%">
+        <!-- Region padding widened again (was -60%/220%) to match the much
+             bigger blur values now set dynamically by main.js (up to 52) —
+             a blur needs roughly 3x its stdDeviation in surrounding room or
+             it clips at the filter region's edge. -->
+        <feGaussianBlur id="reveal-blur-fe" stdDeviation="16" />
+      </filter>
+      <mask id="hero-reveal-mask" mask-type="luminance" maskUnits="objectBoundingBox" maskContentUnits="userSpaceOnUse">
+        <!-- oversized fixed rect so full coverage never depends on the
+             hero's actual pixel size resolving correctly under userSpaceOnUse -->
+        <rect x="-4000" y="-4000" width="8000" height="8000" fill="#ffffff" />
+        <circle id="reveal-c1" cx="0" cy="0" r="0" fill="#000000" filter="url(#reveal-blur)" />
+        <circle id="reveal-c2" cx="0" cy="0" r="0" fill="#000000" filter="url(#reveal-blur)" />
+        <circle id="reveal-c3" cx="0" cy="0" r="0" fill="#000000" filter="url(#reveal-blur)" />
+      </mask>
+
+      <!-- Fades the grayscale portrait ITSELF within the reveal spots (base
+           rect is white = portrait fully visible everywhere by default).
+           The circle fill is NOT fixed black/white — main.js sets it to a
+           mid-gray each frame (driven by brightnessEnv), so the portrait
+           only ever partially fades (never fully disappears) — that's what
+           keeps this subtler than the black layer's full reveal. Wherever
+           it fades, what's underneath (the real color photo, now aligned to
+           the exact same crop as the portrait) shows through — no duplicate
+           color image needed, since the color source was never the cutout
+           to begin with. Same cx/cy/r as reveal-c1/2/3 every frame, so both
+           reveals track the same spot. Filter applied per-circle, same
+           reasoning as above. -->
+      <mask id="hero-portrait-fade-mask" mask-type="luminance" maskUnits="objectBoundingBox" maskContentUnits="userSpaceOnUse">
+        <rect x="-4000" y="-4000" width="8000" height="8000" fill="#ffffff" />
+        <circle id="reveal-pf1" cx="0" cy="0" r="0" fill="#ffffff" filter="url(#reveal-blur)" />
+        <circle id="reveal-pf2" cx="0" cy="0" r="0" fill="#ffffff" filter="url(#reveal-blur)" />
+        <circle id="reveal-pf3" cx="0" cy="0" r="0" fill="#ffffff" filter="url(#reveal-blur)" />
+      </mask>
+    </defs>
+  </svg>
+
+  <!-- Full-width fixed nav bar, 5 flat items (4 links + logo) with
+       justify-content:space-between — this is what makes every gap equal
+       (Tracks-Live, Live-logo, logo-Calendar, Calendar-Contact) while
+       Tracks/Contact still land at the true screen edges, like before.
+       mix-blend-mode: difference (on the logo and links alike) inverts
+       against whatever passes underneath — dark sections read as a light
+       mark, light sections read as a dark mark. The bar itself has
+       pointer-events:none so clicks pass through the empty space between
+       items; each link opts back in individually. -->
+  <header class="site-nav">
+    <a href="#featured">Tracks</a>
+    <a href="#live">TV</a>
+    <a href="#hero" class="site-logo-link" aria-label="Back to top">
+      <img id="site-logo" class="site-logo" src="/src/assets/images/Dallo_Logo.svg" alt="Dallo" />
+    </a>
+    <a href="#events">Calendar</a>
+    <a href="#contact">Contact</a>
+    <button class="nav-burger" type="button" aria-label="Open menu" aria-expanded="false">
+      <span></span><span></span><span></span>
+    </button>
+  </header>
+
+  <!-- ============ HERO ============ -->
+  <!-- Stack, back to front: static red-lit background photo -> opaque black
+       cover (SVG-masked with 3 audio/mouse-reactive circles, so it's
+       literally punched through in spots to reveal the static photo below —
+       "light" is a real reveal of the photo, not a rendered glow) ->
+       grayscale portrait -> blue color-grade (mix-blend-mode: color over
+       everything below it) -> reactive canvas (+ its own per-frame film
+       grain) -> hero-wide grain -> text -->
+  <section id="hero" class="section section--hero">
+    <div class="hero-bg-photo" aria-hidden="true"></div>
+    <div class="hero-bg-cover" aria-hidden="true"></div>
+
+    <div class="hero-portrait-wrap">
+      <img id="hero-portrait" class="hero-portrait" src="/src/assets/images/Dallo_Hero_Cutout.png" alt="Dallo" />
+    </div>
+
+    <div class="hero-color-filter" aria-hidden="true"></div>
+
+    <canvas id="visualizer-canvas" class="visualizer-canvas"></canvas>
+    <div class="hero-bottom-fade" aria-hidden="true"></div>
+    <div class="scroll-hint" aria-hidden="true"><span class="nav-arrow-icon"></span></div>
+  </section>
+
+  <!-- Moved outside #hero on purpose: .section--hero has `contain: layout
+       paint` for performance (see its CSS comment), and per spec, layout/
+       paint containment makes that element a containing block for any
+       position:fixed descendants — which silently turned this button's
+       "fixed to the viewport" into "fixed relative to the hero box"
+       instead, so it appeared to sit at the hero's bottom edge rather than
+       staying pinned to the screen. Its visibility logic (initHeroAudioScope)
+       already works purely via IntersectionObserver watching #hero by id,
+       not DOM nesting, so moving it here doesn't change any behavior other
+       than fixing the positioning bug. -->
+  <div id="audio-player" class="audio-player">
+    <!-- populated in main.js: track title + mute toggle -->
+  </div>
+
+  <!-- ============ FEATURED TRACKS (carousel) ============ -->
+  <section id="featured" class="section section--featured">
+    <h2 class="section-heading">Featured Tracks</h2>
+    <div class="track-carousel">
+      <button class="track-carousel__nav track-carousel__nav--prev" type="button" aria-label="Scroll left"><span class="nav-arrow-icon"></span></button>
+      <div class="track-carousel__viewport">
+        <ul id="track-list" class="track-carousel__track" role="list">
+          <!-- populated in main.js -->
+        </ul>
+        <div class="track-carousel__fade track-carousel__fade--left" aria-hidden="true"></div>
+        <div class="track-carousel__fade track-carousel__fade--right" aria-hidden="true"></div>
+      </div>
+      <button class="track-carousel__nav track-carousel__nav--next" type="button" aria-label="Scroll right"><span class="nav-arrow-icon"></span></button>
+    </div>
+  </section>
+
+  <!-- ============ LIVE EVENTS (TV player) ============ -->
+  <section id="live" class="section section--live">
+    <h2 class="section-heading">Dallo TV</h2>
+    <div class="tv-stage">
+      <div class="tv-aura" aria-hidden="true"></div>
+      <div class="tv-wrap">
+        <!-- screen sits behind the frame PNG; the frame's screen area is
+             transparent, so the video shows through the "glass" -->
+        <div class="tv-screen">
+          <div class="tv-video-frame">
+            <iframe id="tv-iframe" title="Dallo live performance" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+            <canvas id="tv-grain-canvas" class="tv-grain-canvas" aria-hidden="true"></canvas>
+          </div>
+          <div class="tv-switch-fx" aria-hidden="true">
+            <div class="tv-switch-fx__strip"></div>
+          </div>
+          <div id="tv-label" class="tv-label" aria-hidden="true"></div>
+        </div>
+        <img class="tv-frame" src="/src/assets/images/TV_x0.25@0.25x.png" alt="" />
+
+        <!-- Attached to tv-wrap's right edge via absolute positioning (see
+             CSS) — this is what lets the TV stay centered on its own while
+             the list rides along beside it. -->
+        <div class="tv-playlist-wrap">
+          <button class="tv-playlist__nav tv-playlist__nav--up" type="button" aria-label="Scroll up"><span class="nav-arrow-icon"></span></button>
+          <ul id="tv-playlist" class="tv-playlist" role="list">
+            <!-- populated in main.js -->
+          </ul>
+          <button class="tv-playlist__nav tv-playlist__nav--down" type="button" aria-label="Scroll down"><span class="nav-arrow-icon"></span></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ EVENTS ============ -->
+  <section id="events" class="section section--events">
+    <h2 class="section-heading">Upcoming Shows</h2>
+    <ul id="events-list" class="events-list">
+      <!-- populated by src/sections/events.js -->
+    </ul>
+  </section>
+
+  <!-- ============ CONTACT ============ -->
+  <section id="contact" class="section section--contact">
+    <h2 class="section-heading">Collaborate</h2>
+    <p class="contact-description">For bookings, collaborations, events, or any business inquiries, feel free to get in touch!</p>
+    <form id="contact-form" class="contact-form">
+      <input type="text" name="name" placeholder="Name" required />
+      <input type="email" name="email" placeholder="Email" required />
+      <textarea name="message" placeholder="Tell me about the project" required></textarea>
+      <button type="submit">Send</button>
+    </form>
+    <p id="contact-success" class="contact-success" hidden>Thanks for reaching out, I'll be in touch soon!</p>
+
+    <!-- All 6 platform links confirmed directly by Sherif. -->
+    <div class="contact-links">
+      <a href="https://open.spotify.com/artist/04xF9pcBH9WrpWbpMHmPIG" target="_blank" rel="noopener">Spotify</a>
+      <a href="https://music.apple.com/at/artist/dallo/1653241632" target="_blank" rel="noopener">Apple Music</a>
+      <a href="https://play.anghami.com/artist/13691965" target="_blank" rel="noopener">Anghami</a>
+      <a href="https://www.youtube.com/channel/UCM-ig4GehXRv3YfqlxQLKcg" target="_blank" rel="noopener">YouTube</a>
+      <a href="https://www.instagram.com/itsdallo/" target="_blank" rel="noopener">Instagram</a>
+      <a href="https://www.tiktok.com/@itsdalloo" target="_blank" rel="noopener">TikTok</a>
+    </div>
+  </section>
+
+  <footer class="site-footer">
+    <p>&copy; 2026 Dallo. All rights reserved.</p>
+    <a href="https://www.instagram.com/rat3b/" target="_blank" rel="noopener">Website designed by RAT3B</a>
+  </footer>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
