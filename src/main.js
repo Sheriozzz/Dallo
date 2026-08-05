@@ -1386,7 +1386,7 @@ function initMobileHeroReveal() {
   // which is exactly why its two layers blend into what reads as one beam —
   // their edges coincide exactly. Dropping this to 3% keeps a tiny "back is
   // bigger" bias while staying close enough to that 1:1 blend.
-  const BG_LAYER_MULT = 1.01; // was 1.1
+  const BG_LAYER_MULT = 3; // was 1.1
 
   function applyMobileReveal(cx, cy, mainR) {
     const bgMainR = mainR * BG_LAYER_MULT;
