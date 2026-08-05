@@ -1378,10 +1378,15 @@ function initMobileHeroReveal() {
   const MOBILE_BLUR = 24; // soft-edge transition width, standing in for the old feGaussianBlur
 
   // Portrait/top layer uses mainR directly as the baseline. The back beam
-  // (bg-cover, revealing the red background) is kept 10% BIGGER than that —
-  // was 10% smaller in a previous pass, now flipped per request so the back
-  // beam always reads larger than the front one.
-  const BG_LAYER_MULT = 1.1;
+  // (bg-cover, revealing the red background) stays marginally bigger, per
+  // request — but 10% (was flipped from smaller to bigger in the last pass)
+  // read as a visibly separate second ring AND as the whole effect getting
+  // bigger overall, since bgHaloR scales off it too. Desktop's version has
+  // literally zero difference between its two layers (same mainR for both),
+  // which is exactly why its two layers blend into what reads as one beam —
+  // their edges coincide exactly. Dropping this to 3% keeps a tiny "back is
+  // bigger" bias while staying close enough to that 1:1 blend.
+  const BG_LAYER_MULT = 1.03; // was 1.1
 
   function applyMobileReveal(cx, cy, mainR) {
     const bgMainR = mainR * BG_LAYER_MULT;
