@@ -1375,7 +1375,8 @@ function initMobileHeroReveal() {
   const HALO_STRENGTH = 0.25;
   const HALO_COVER_GRAY = Math.round(255 * (1 - HALO_STRENGTH));
   const HALO_FADE_GRAY = Math.round(255 - (255 - PEAK_GRAY) * HALO_STRENGTH);
-  const MOBILE_BLUR = 24; // soft-edge transition width, standing in for the old feGaussianBlur
+  const MOBILE_BLUR = 24; // soft-edge transition width, standing in for the old feGaussianBlur — back (bg-cover) layer
+  const FRONT_LAYER_BLUR = 40; // front (portrait) layer softened further, per request — should help the two blend into each other more
 
   // Portrait/top layer uses mainR directly as the baseline. The back beam
   // (bg-cover, revealing the red background) stays marginally bigger, per
@@ -1409,7 +1410,7 @@ function initMobileHeroReveal() {
     const portraitMainR = Math.min(frontMainR, bgMainR);
     const portraitHaloR = Math.min(frontMainR * HALO_RADIUS_MULT, bgHaloR);
     setMask(heroBgCover, buildMaskGradient(cx, cy, bgMainR, bgHaloR, 0, HALO_COVER_GRAY / 255, MOBILE_BLUR));
-    setMask(heroPortrait, buildMaskGradient(cx, cy, portraitMainR, portraitHaloR, PEAK_GRAY / 255, HALO_FADE_GRAY / 255, MOBILE_BLUR));
+    setMask(heroPortrait, buildMaskGradient(cx, cy, portraitMainR, portraitHaloR, PEAK_GRAY / 255, HALO_FADE_GRAY / 255, FRONT_LAYER_BLUR));
   }
 
   let rect = heroEl.getBoundingClientRect();
@@ -1713,7 +1714,7 @@ function initTvHeroAudioExclusivity() {
     // YouTube Player API finished attaching), which silently breaks its
     // own state tracking (see loadChannel's comment on this). Calling
     // pauseVideo() when nothing's actually playing is a harmless no-op, so
-    // skipping that check makes this more reliable, not less safe.
+    // skipping that check makes this more reliable, not less safe..
     if (!isMuted && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
       ytPlayer.pauseVideo();
     }
