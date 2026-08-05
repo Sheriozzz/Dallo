@@ -1005,9 +1005,9 @@ body {
     50% { transform: translate(0, 6px) rotate(-90deg); opacity: 1; }
   }
 
-  /* Shown for the first 3s only (see initMobileTouchHint in main.js), then
-     fades out via the .is-hidden class. Centered so it doesn't compete with
-     the scroll-hint (bottom) or the mute prompt (bottom-right). */
+  /* Flashes continuously like the unmute prompt (audioHintFlash) instead of
+     a one-time 3s fade — stays visible until the user's first touch on the
+     hero (see initMobileTouchHint in main.js), then hides via .is-hidden. */
   .touch-hint {
     display: block;
     position: absolute;
@@ -1020,11 +1020,17 @@ body {
     font-size: 0.65rem;
     letter-spacing: 0.12em;
     text-transform: uppercase;
-    opacity: 1;
+    opacity: 0.3;
+    animation: touchHintFlash 2.6s ease-in-out infinite;
     transition: opacity 0.6s ease;
   }
+  @keyframes touchHintFlash {
+    0%, 100% { opacity: 0.3; }
+    50% { opacity: 0.9; }
+  }
   .touch-hint.is-hidden {
-    opacity: 0;
+    opacity: 0 !important;
+    animation: none;
   }
 
   /* ---------- Tracks & TV: remove the "hidden frame" (properly) ---------- */
