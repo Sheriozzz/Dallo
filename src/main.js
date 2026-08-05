@@ -1386,14 +1386,23 @@ function initMobileHeroReveal() {
   // which is exactly why its two layers blend into what reads as one beam —
   // their edges coincide exactly. Dropping this to 3% keeps a tiny "back is
   // bigger" bias while staying close enough to that 1:1 blend.
-  const BG_LAYER_MULT = 0.3; // was 1.1
+  const BG_LAYER_MULT = 1.1; // was 1.1
 
   function applyMobileReveal(cx, cy, mainR) {
     const bgMainR = mainR * BG_LAYER_MULT;
     const bgHaloR = bgMainR * HALO_RADIUS_MULT;
-    const haloR = mainR * HALO_RADIUS_MULT;
+    // Clamped to bgMainR/bgHaloR: the portrait sits ON TOP of the black
+    // cover, so fading it only reveals color where the cover has ALSO
+    // punched through underneath — if the portrait's own fade radius were
+    // ever bigger than the cover's reveal radius, that outer ring would
+    // fade into a still-opaque (black) cover instead of the red photo,
+    // which is exactly the "back beam went dark and stayed big" bug. This
+    // clamp makes the portrait's fade never outrun what's actually been
+    // revealed beneath it, regardless of what BG_LAYER_MULT is set to.
+    const portraitMainR = Math.min(mainR, bgMainR);
+    const portraitHaloR = Math.min(mainR * HALO_RADIUS_MULT, bgHaloR);
     setMask(heroBgCover, buildMaskGradient(cx, cy, bgMainR, bgHaloR, 0, HALO_COVER_GRAY / 255, MOBILE_BLUR));
-    setMask(heroPortrait, buildMaskGradient(cx, cy, mainR, haloR, PEAK_GRAY / 255, HALO_FADE_GRAY / 255, MOBILE_BLUR));
+    setMask(heroPortrait, buildMaskGradient(cx, cy, portraitMainR, portraitHaloR, PEAK_GRAY / 255, HALO_FADE_GRAY / 255, MOBILE_BLUR));
   }
 
   let rect = heroEl.getBoundingClientRect();
