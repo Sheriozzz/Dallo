@@ -1620,7 +1620,7 @@ function initMobileTvPlaylist() {
   if (items.length) {
     const observer = new MutationObserver(centerCurrent);
     items.forEach((item) => observer.observe(item, { attributes: true, attributeFilter: ['class'] }));
-    // No initial centerCurrent() call here — calling it immediately on page
+    // No initial centerCurrent() call here — calling it immediately on page..
     // load was the actual bug behind "site loads directly to Dallo TV":
     // scrollIntoView() on an element that's off-screen (below the tall
     // hero, before the user has scrolled at all) forces the page to jump
