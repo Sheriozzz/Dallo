@@ -111,8 +111,6 @@ function initHeroReveal() {
     { bandStart: 0.1, bandEnd: 1.0 },
   ];
 
-  const PEAK_GRAY = 13; // full reveal — always used now, cutout fade is no longer audio-reactive
-
   // Light-reflection halo: a second, bigger, much weaker circle around the
   // main one, like how real light doesn't have a hard edge — it has a dim
   // ambient spread beyond the main bright spot. Reuses circles[1]/
@@ -121,17 +119,16 @@ function initHeroReveal() {
   // elements. circles[2]/fadeCircles[2] are unused (r=0) — 3 circles were
   // left over from the old per-band cluster system, only 2 roles needed now.
   const HALO_RADIUS_MULT = 1.3; // was 1.2, per request
-  const HALO_STRENGTH = 0.25;
-  // For the black-cover mask: white=cover fully opaque (0% reveal), black=
-  // fully transparent (100% reveal). 25% reveal strength = 75% opacity =
-  // light gray, NOT dark gray.
-  const HALO_COVER_GRAY = Math.round(255 * (1 - HALO_STRENGTH));
-  const HALO_COVER_FILL = `rgb(${HALO_COVER_GRAY}, ${HALO_COVER_GRAY}, ${HALO_COVER_GRAY})`;
 
-  // Applies one main + one halo circle to both masks at once. mainFadeGray
-  // is the numeric 0-255 fill for the portrait fade mask's main circle
-  // (lower = more faded/more color showing); the halo gets a fill blended
-  // 25% of the way from white toward that same color.
+  // Applies one main + one halo circle to both masks at once. Each circle's
+  // reveal STRENGTH (fill-opacity) is now static in index.html, not set
+  // here — this fixes a real iOS Safari bug where CSS mask-mode:luminance
+  // on an HTML element referencing an inline SVG <mask> wasn't reliably
+  // honored, silently falling back to alpha-only masking. Since every
+  // circle's fill is now plain white with only opacity varying, luminance
+  // mode and alpha mode compute the identical result either way, so it no
+  // longer matters which one a given browser actually applies. This
+  // function only ever needs to touch cx/cy/r now.
   //
   // Paint order matters here: SVG siblings paint in DOM order, later on
   // top. circles[0]/fadeCircles[0] (reveal-c1/reveal-pf1) come FIRST in
@@ -139,35 +136,29 @@ function initHeroReveal() {
   // (reveal-c2/reveal-pf2) comes after, so it's the MAIN circle (smaller,
   // painted on top) — that's what lets the strong small core actually show
   // instead of being completely overpainted by the bigger, weaker halo.
-  function applyReveal(cx, cy, mainR, mainFadeGray) {
+  function applyReveal(cx, cy, mainR) {
     const cxs = cx.toFixed(1), cys = cy.toFixed(1);
     const haloR = mainR * HALO_RADIUS_MULT;
 
     circles[0].setAttribute('cx', cxs);
     circles[0].setAttribute('cy', cys);
     circles[0].setAttribute('r', Math.max(0, haloR).toFixed(1));
-    circles[0].setAttribute('fill', HALO_COVER_FILL);
 
     circles[1].setAttribute('cx', cxs);
     circles[1].setAttribute('cy', cys);
     circles[1].setAttribute('r', Math.max(0, mainR).toFixed(1));
-    // circles[1]'s fill is never touched — stays the static #000000 from
-    // index.html (full-strength reveal for the main circle).
 
     circles[2].setAttribute('r', '0');
 
     if (fadeCircles[0]) {
-      const haloFadeGray = Math.round(255 - (255 - mainFadeGray) * HALO_STRENGTH);
       fadeCircles[0].setAttribute('cx', cxs);
       fadeCircles[0].setAttribute('cy', cys);
       fadeCircles[0].setAttribute('r', Math.max(0, haloR).toFixed(1));
-      fadeCircles[0].setAttribute('fill', `rgb(${haloFadeGray}, ${haloFadeGray}, ${haloFadeGray})`);
     }
     if (fadeCircles[1]) {
       fadeCircles[1].setAttribute('cx', cxs);
       fadeCircles[1].setAttribute('cy', cys);
       fadeCircles[1].setAttribute('r', Math.max(0, mainR).toFixed(1));
-      fadeCircles[1].setAttribute('fill', `rgb(${mainFadeGray}, ${mainFadeGray}, ${mainFadeGray})`);
     }
     if (fadeCircles[2]) fadeCircles[2].setAttribute('r', '0');
   }
@@ -255,7 +246,7 @@ function initHeroReveal() {
       // point paying for FFT reads nobody's driving anything with).
       const breathe = 1 + Math.sin(t * 1.2) * 0.06;
       const r = rect.width * BASE_RADIUS_FRAC * MUTED_HOVER_SCALE * breathe;
-      applyReveal(smoothX, smoothY, r, PEAK_GRAY);
+      applyReveal(smoothX, smoothY, r);
       scheduleTick();
       return;
     }
@@ -318,10 +309,8 @@ function initHeroReveal() {
     const avgScale = scaleSum / circles.length;
     const r = rect.width * BASE_RADIUS_FRAC * avgScale;
 
-    // Cutout fade is no longer audio-reactive — always fully reveals inside
-    // the circle bounds now, same as the muted branch, instead of fading
-    // in/out with loudness.
-    applyReveal(smoothX, smoothY, r, PEAK_GRAY);
+    // Cutout fade strength is static now (see index.html's #hero-portrait-fade-mask) — always fully reveals inside the circle bounds.
+    applyReveal(smoothX, smoothY, r);
 
     scheduleTick();
   }
@@ -1339,16 +1328,14 @@ function initMobileHeroReveal() {
   const fadeCircles = ['reveal-pf1', 'reveal-pf2', 'reveal-pf3'].map((id) => document.getElementById(id));
   if (!heroEl || circles.some((c) => !c)) return;
 
-  const PEAK_GRAY = 13;
   const HALO_RADIUS_MULT = 1.3; // was 1.4 — matches desktop's ratio between the big/small beam, per request
-  const HALO_STRENGTH = 0.25;
-  const HALO_COVER_GRAY = Math.round(255 * (1 - HALO_STRENGTH));
-  const HALO_COVER_FILL = `rgb(${HALO_COVER_GRAY}, ${HALO_COVER_GRAY}, ${HALO_COVER_GRAY})`;
-  const HALO_FADE_GRAY = Math.round(255 - (255 - PEAK_GRAY) * HALO_STRENGTH);
 
   // Same main+halo, correct-paint-order pattern as the desktop applyReveal
   // (circles[0]/fadeCircles[0] painted first = halo underneath;
-  // circles[1]/fadeCircles[1] painted after = main circle on top).
+  // circles[1]/fadeCircles[1] painted after = main circle on top). Reveal
+  // strength (fill-opacity) is static in index.html now, not set here — see
+  // the comment on the desktop applyReveal() for why (fixes a real iOS
+  // Safari bug with mask-mode:luminance not being reliably honored).
   // fadeCircles (the portrait/cutout reveal — the visual "top layer") stay
   // at their existing size (mainR * TOP_LAYER_MULT, using the ORIGINAL
   // mainR passed in). circles (the black-cover layer that reveals the red
@@ -1367,7 +1354,6 @@ function initMobileHeroReveal() {
     circles[0].setAttribute('cx', cxs);
     circles[0].setAttribute('cy', cys);
     circles[0].setAttribute('r', Math.max(0, haloR).toFixed(1));
-    circles[0].setAttribute('fill', HALO_COVER_FILL);
 
     circles[1].setAttribute('cx', cxs);
     circles[1].setAttribute('cy', cys);
@@ -1379,13 +1365,11 @@ function initMobileHeroReveal() {
       fadeCircles[0].setAttribute('cx', cxs);
       fadeCircles[0].setAttribute('cy', cys);
       fadeCircles[0].setAttribute('r', Math.max(0, fadeHaloR).toFixed(1));
-      fadeCircles[0].setAttribute('fill', `rgb(${HALO_FADE_GRAY}, ${HALO_FADE_GRAY}, ${HALO_FADE_GRAY})`);
     }
     if (fadeCircles[1]) {
       fadeCircles[1].setAttribute('cx', cxs);
       fadeCircles[1].setAttribute('cy', cys);
       fadeCircles[1].setAttribute('r', Math.max(0, fadeMainR).toFixed(1));
-      fadeCircles[1].setAttribute('fill', `rgb(${PEAK_GRAY}, ${PEAK_GRAY}, ${PEAK_GRAY})`);
     }
     if (fadeCircles[2]) fadeCircles[2].setAttribute('r', '0');
   }
@@ -1594,7 +1578,13 @@ function initMobileTvPlaylist() {
   if (items.length) {
     const observer = new MutationObserver(centerCurrent);
     items.forEach((item) => observer.observe(item, { attributes: true, attributeFilter: ['class'] }));
-    centerCurrent();
+    // No initial centerCurrent() call here — calling it immediately on page
+    // load was the actual bug behind "site loads directly to Dallo TV":
+    // scrollIntoView() on an element that's off-screen (below the tall
+    // hero, before the user has scrolled at all) forces the page to jump
+    // straight to it. Now it only fires when the current item genuinely
+    // changes later (via the observer), by which point the user is
+    // actually looking at that section.
   }
 }
 
