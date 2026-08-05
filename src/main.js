@@ -1377,13 +1377,11 @@ function initMobileHeroReveal() {
   const HALO_FADE_GRAY = Math.round(255 - (255 - PEAK_GRAY) * HALO_STRENGTH);
   const MOBILE_BLUR = 24; // soft-edge transition width, standing in for the old feGaussianBlur
 
-  // Portrait/top layer uses mainR directly — matches desktop's applyReveal,
-  // which has always used one shared mainR for both layers (1:1), fixing
-  // the earlier mismatch where mobile had its own 10%-bigger/10%-smaller
-  // split applied to BOTH layers. This BG_LAYER_MULT is a separate,
-  // deliberate request specifically for the bg-cover ("beam in the back")
-  // layer only — the portrait layer stays exactly at the desktop-matching size.
-  const BG_LAYER_MULT = 0.9;
+  // Portrait/top layer uses mainR directly as the baseline. The back beam
+  // (bg-cover, revealing the red background) is kept 10% BIGGER than that —
+  // was 10% smaller in a previous pass, now flipped per request so the back
+  // beam always reads larger than the front one.
+  const BG_LAYER_MULT = 1.1;
 
   function applyMobileReveal(cx, cy, mainR) {
     const bgMainR = mainR * BG_LAYER_MULT;
