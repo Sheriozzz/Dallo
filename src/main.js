@@ -1775,37 +1775,15 @@ function initTvHeroAudioExclusivity() {
 }
 
 initMobileTouchHint();
-// Scroll-hint visibility: same IntersectionObserver pattern as the audio
-// player's own .is-visible toggle, applied to .scroll-hint too — explicit
-// show/hide on every hero enter/exit instead of relying on it just
-// naturally scrolling out of the viewport, which was likely why it wasn't
-// reliably reappearing on desktop. Not mobile-gated: this runs on both
-// platforms, but mobile's own CSS forces opacity:1 regardless (its
-// existing always-visible behavior wasn't reported as broken, so it's
-// deliberately left untouched) — only desktop actually shows any visible
-// difference from this.
-function initScrollHintVisibility() {
-  const heroEl = document.getElementById('hero');
-  const hint = document.querySelector('.scroll-hint');
-  if (!heroEl || !hint || !('IntersectionObserver' in window)) return;
-  const observer = new IntersectionObserver(
-    (entries) => {
-      hint.classList.toggle('is-visible', entries[0].isIntersecting);
-    },
-    { threshold: 0.15 }
-  );
-  observer.observe(heroEl);
-}
-
 initTvHeroAudioExclusivity();
-initScrollHintVisibility();
 
-// Mobile-only: the scroll-hint is a first-time hint there, not a repeatable
-// show/hide like desktop's version above — permanently hides itself
-// (disconnecting its own observer) the first time the hero scrolls out of
-// view, and never reappears even if the user scrolls back up.
-function initMobileScrollHintOnce() {
-  if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+// Scroll-hint: a one-time hint on both platforms now (this was a repeatable
+// show/hide tied to hero visibility for desktop in an earlier pass, and
+// mobile-only before that — reversed/unified per later request). Visible
+// immediately by default; permanently hides itself (disconnecting its own
+// observer) the first time the hero scrolls out of view, and never
+// reappears even if the user scrolls back up.
+function initScrollHintOnce() {
   const heroEl = document.getElementById('hero');
   const hint = document.querySelector('.scroll-hint');
   if (!heroEl || !hint || !('IntersectionObserver' in window)) return;
@@ -1821,4 +1799,4 @@ function initMobileScrollHintOnce() {
   observer.observe(heroEl);
 }
 
-initMobileScrollHintOnce();
+initScrollHintOnce();

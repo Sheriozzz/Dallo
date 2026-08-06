@@ -80,7 +80,15 @@ body {
   mix-blend-mode: difference;
   transition: color 0.2s ease;
 }
-.site-nav > a:hover { color: var(--color-fg); } /* was opacity:1 — a no-op now that the resting state is already full opacity; this brightens gray -> full foreground on hover instead */
+/* hover: hover / pointer: fine scoped — on touch devices, :hover gets
+   applied on tap and doesn't clear until another tap happens elsewhere (no
+   real pointer to "leave"), which is exactly why the logo (a direct .site-nav
+   child, same as the other links) was staying highlighted for a while after
+   a tap instead of returning to normal right away. Scoping this to real
+   hover-capable devices means it simply can never match on touch at all. */
+@media (hover: hover) and (pointer: fine) {
+  .site-nav > a:hover { color: var(--color-fg); } /* was opacity:1 — a no-op now that the resting state is already full opacity; this brightens gray -> full foreground on hover instead */
+}
 
 /* Hidden on desktop by default — only shown inside the mobile @media block
    at the bottom of this file. Without this base rule, the button would
@@ -110,18 +118,16 @@ body {
   transform: translateX(-50%);
   pointer-events: none;
   color: rgba(244, 241, 234, 0.55);
-  /* Same show/hide pattern as .audio-player (opacity 0 by default, JS
-     toggles .is-visible via IntersectionObserver — see
-     initScrollHintVisibility in main.js) instead of relying on it just
-     naturally scrolling out of the viewport. That implicit approach is
-     what was likely causing "doesn't reappear on scroll back up" — this
-     forces an explicit, reliable re-check every time the hero re-enters
-     view, the same mechanism the mute button already uses correctly. */
-  opacity: 0;
+  /* One-time hint now, same as mobile (this was a repeatable show/hide
+     tied to hero visibility in an earlier pass — reversed per later
+     request). Visible immediately by default; JS (initScrollHintOnce)
+     permanently adds .is-hidden the first time the hero scrolls out of
+     view, and it never comes back even if the user scrolls back up. */
+  opacity: 1;
   transition: opacity 0.3s ease;
 }
-.scroll-hint.is-visible {
-  opacity: 1;
+.scroll-hint.is-hidden {
+  opacity: 0 !important;
 }
 .scroll-hint__text {
   font-size: 0.7rem;
@@ -1053,16 +1059,10 @@ body {
     transform: translateX(-50%);
     pointer-events: none;
     color: rgba(244, 241, 234, 0.63); /* was 0.55 — 15% brighter, per request */
-    /* Mobile is a one-time hint, not desktop's repeatable show/hide: starts
-       visible immediately (no !important, so .is-hidden below can still
-       override it) and ignores the general .is-visible toggle — see
-       initMobileScrollHintOnce in main.js, which permanently hides it (and
-       disconnects its own observer) the first time the hero is scrolled out
-       of view, and never brings it back regardless of scrolling back up. */
-    opacity: 1;
-  }
-  .scroll-hint.is-hidden {
-    opacity: 0 !important;
+    /* opacity/is-hidden now inherited from the general rule above — both
+       desktop and mobile use the same one-time-hide behavior (see
+       initScrollHintOnce in main.js), no mobile-specific override needed
+       anymore. */
   }
   .scroll-hint__text {
     display: none; /* mobile stays arrow-only, as before — text is desktop-only (see general .scroll-hint__text rule) */
