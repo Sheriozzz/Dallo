@@ -1595,7 +1595,7 @@ function initMobileHeroReveal() {
         levelSmoothed[i] += (level - levelSmoothed[i]) * 0.4;
         const normLevel = Math.max(0, (levelSmoothed[i] - 0.04) / 0.96);
         if (refractory[i] > 0) refractory[i]--;
-        if (level > beatRef[i] * 1.2 && level > 0.08 && refractory[i] === 0) {
+        if (level > beatRef[i] * 1.5 && level > 0.1 && refractory[i] === 0) { // was 1.2 / 0.08 — +25%, per request
           punchEnv[i] = Math.min(1, punchEnv[i] + 0.4);
           refractory[i] = 6;
         } else {
