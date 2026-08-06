@@ -106,10 +106,22 @@ body {
   position: absolute;
   left: 50%;
   bottom: 48px;
-  z-index: 6;
+  z-index: 8; /* was 6 — hero-bottom-fade is z-index:7, which was rendering on top of this and making it invisible on desktop (its much taller hero puts this position deep inside the fade's near-opaque region) */
   transform: translateX(-50%);
   pointer-events: none;
   color: rgba(244, 241, 234, 0.55);
+  /* Same show/hide pattern as .audio-player (opacity 0 by default, JS
+     toggles .is-visible via IntersectionObserver — see
+     initScrollHintVisibility in main.js) instead of relying on it just
+     naturally scrolling out of the viewport. That implicit approach is
+     what was likely causing "doesn't reappear on scroll back up" — this
+     forces an explicit, reliable re-check every time the hero re-enters
+     view, the same mechanism the mute button already uses correctly. */
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.scroll-hint.is-visible {
+  opacity: 1;
 }
 .scroll-hint__text {
   font-size: 0.7rem;
@@ -959,11 +971,13 @@ body {
 .site-footer a {
   color: inherit;
   text-decoration: none;
-  transition: opacity 0.2s ease;
 }
-.site-footer a:hover { opacity: 0.75; }
 .footer-credit-name {
   color: var(--color-accent); /* brand red — makes it visually read as clickable instead of blending into the surrounding text */
+  transition: filter 0.2s ease;
+}
+.site-footer a:hover .footer-credit-name {
+  filter: brightness(1.25); /* only RAT3B brightens on hover — "Website designed by" no longer changes at all */
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1036,17 +1050,22 @@ body {
     position: absolute;
     left: 50%;
     bottom: 28px;
-    z-index: 6;
+    z-index: 8; /* was 6 — same fade z-index fix as the general rule above */
     transform: translateX(-50%);
     pointer-events: none;
     color: rgba(244, 241, 234, 0.63); /* was 0.55 — 15% brighter, per request */
+    /* Mobile keeps its original always-visible behavior — only reported as
+       broken on desktop, so this ignores the new opacity/.is-visible
+       mechanism (general rule above) entirely rather than risk changing
+       mobile's behavior too. */
+    opacity: 1 !important;
   }
   .scroll-hint__text {
     display: none; /* mobile stays arrow-only, as before — text is desktop-only (see general .scroll-hint__text rule) */
   }
   .scroll-hint .nav-arrow-icon {
-    width: 18px;
-    height: 18px;
+    width: 22px; /* was 18px — 20% bigger, per request */
+    height: 22px;
     transform: rotate(-90deg); /* down */
     animation: scrollHintBounce 1.8s ease-in-out infinite;
   }

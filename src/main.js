@@ -413,8 +413,26 @@ function initAudioPlayer() {
   const muteBtn = document.getElementById('mute-toggle');
   const hint = container.querySelector('.audio-player__hint');
   muteBtn.addEventListener('click', () => {
-    if (audioCtx.state === 'suspended') audioCtx.resume();
+    // Core toggle + UI update happens FIRST and unconditionally — this is
+    // what actually fixes "mute button stops responding after leaving and
+    // returning to the hero a few times": previously, if audioCtx.resume()
+    // or audioEl.play() threw (both touch the AudioContext, which can end
+    // up in an unexpected state after repeated pause/mute cycles), the
+    // uncaught error would silently kill the REST of this handler —
+    // meaning isMuted never flipped and the button's UI never updated, so
+    // it looked and behaved as if the click did nothing at all, on every
+    // click after that point. Now the button's own state can never get
+    // stuck regardless of what the audio side effects below do.
     isMuted = !isMuted;
+    muteBtn.setAttribute('aria-pressed', String(isMuted));
+    muteBtn.setAttribute('aria-label', isMuted ? 'Unmute' : 'Mute');
+    muteBtn.classList.toggle('is-muted', isMuted);
+    if (hint) hint.style.display = isMuted ? '' : 'none'; // no longer needed once sound is on
+
+    try {
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) { /* button state above already updated regardless */ }
+
     audioEl.muted = isMuted;
     // This was the actual cause of "unmute doesn't always work": toggling
     // .muted alone does nothing if the element happens to be PAUSED (e.g.
@@ -422,10 +440,6 @@ function initAudioPlayer() {
     // below had paused it) — unmuting a paused element is still silent.
     // Explicitly (re)start playback whenever unmuting.
     if (!isMuted) audioEl.play().catch(() => {});
-    muteBtn.setAttribute('aria-pressed', String(isMuted));
-    muteBtn.setAttribute('aria-label', isMuted ? 'Unmute' : 'Mute');
-    muteBtn.classList.toggle('is-muted', isMuted);
-    if (hint) hint.style.display = isMuted ? '' : 'none'; // no longer needed once sound is on
   });
 
   initHeroAudioScope(container);
@@ -1375,8 +1389,8 @@ function initMobileHeroReveal() {
   const HALO_STRENGTH = 0.25;
   const HALO_COVER_GRAY = Math.round(255 * (1 - HALO_STRENGTH));
   const HALO_FADE_GRAY = Math.round(255 - (255 - PEAK_GRAY) * HALO_STRENGTH);
-  const MOBILE_BLUR = 24; // soft-edge transition width, standing in for the old feGaussianBlur — back (bg-cover) layer
-  const FRONT_LAYER_BLUR = 40; // front (portrait) layer softened further, per request — should help the two blend into each other more
+  const MOBILE_BLUR = 50; // back (bg-cover) layer — user-tuned value, keep as-is
+  const FRONT_LAYER_BLUR = 70; // front (portrait) layer — user-tuned value, keep as-is
 
   // Portrait/top layer uses mainR directly as the baseline. The back beam
   // (bg-cover, revealing the red background) stays marginally bigger, per
@@ -1750,4 +1764,27 @@ function initTvHeroAudioExclusivity() {
 }
 
 initMobileTouchHint();
+// Scroll-hint visibility: same IntersectionObserver pattern as the audio
+// player's own .is-visible toggle, applied to .scroll-hint too — explicit
+// show/hide on every hero enter/exit instead of relying on it just
+// naturally scrolling out of the viewport, which was likely why it wasn't
+// reliably reappearing on desktop. Not mobile-gated: this runs on both
+// platforms, but mobile's own CSS forces opacity:1 regardless (its
+// existing always-visible behavior wasn't reported as broken, so it's
+// deliberately left untouched) — only desktop actually shows any visible
+// difference from this.
+function initScrollHintVisibility() {
+  const heroEl = document.getElementById('hero');
+  const hint = document.querySelector('.scroll-hint');
+  if (!heroEl || !hint || !('IntersectionObserver' in window)) return;
+  const observer = new IntersectionObserver(
+    (entries) => {
+      hint.classList.toggle('is-visible', entries[0].isIntersecting);
+    },
+    { threshold: 0.15 }
+  );
+  observer.observe(heroEl);
+}
+
 initTvHeroAudioExclusivity();
+initScrollHintVisibility();
