@@ -1015,6 +1015,11 @@ function initSiteNav() {
 
   logoLink.addEventListener('mouseenter', () => { logoImg.src = HOVER_LOGO; });
   logoLink.addEventListener('mouseleave', () => { logoImg.src = DEFAULT_LOGO; });
+
+  // Tapping while already on #hero triggers no actual scroll/navigation, so
+  // the link never gets the natural "moved on" moment that would otherwise
+  // clear its focus/active state — it just stays highlighted indefinitely.
+  logoLink.addEventListener('click', () => { logoLink.blur(); });
 }
 
 initSiteNav();
@@ -1394,10 +1399,6 @@ function initHeroAudioHardResync() {
       if (!entries[0].isIntersecting) return;
       if (typeof audioCtx !== 'undefined' && audioCtx && audioCtx.state === 'suspended') {
         try { audioCtx.resume(); } catch (e) { /* best-effort */ }
-      }
-      if (typeof audioEl !== 'undefined' && audioEl && !isMuted) {
-        audioEl.muted = false;
-        if (audioEl.paused) audioEl.play().catch(() => {});
       }
     },
     { threshold: 0.15 }
