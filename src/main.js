@@ -122,11 +122,13 @@ function initHeroReveal() {
   // left over from the old per-band cluster system, only 2 roles needed now.
   const HALO_RADIUS_MULT = 1.3; // was 1.2, per request
   const HALO_STRENGTH = 0.25;
-  // For the black-cover mask: white=cover fully opaque (0% reveal), black=
-  // fully transparent (100% reveal). 25% reveal strength = 75% opacity =
-  // light gray, NOT dark gray.
-  const HALO_COVER_GRAY = Math.round(255 * (1 - HALO_STRENGTH));
-  const HALO_COVER_FILL = `rgb(${HALO_COVER_GRAY}, ${HALO_COVER_GRAY}, ${HALO_COVER_GRAY})`;
+  // HALO_COVER_GRAY/FILL removed as fixed constants — the halo's fill is
+  // now computed dynamically inside applyReveal below, proportional to the
+  // CURRENT outer/base reveal level (see initHeroBaseReveal, which sets
+  // #hero-reveal-base's fill-opacity based on mute state). A fixed value
+  // here was creating a visible dark ring once that outer level became
+  // dynamic — the halo would end up darker than the (now lighter, 40%
+  // see-through) background around it whenever unmuted.
 
   // Applies one main + one halo circle to both masks at once. mainFadeGray
   // is the numeric 0-255 fill for the portrait fade mask's main circle
@@ -143,10 +145,18 @@ function initHeroReveal() {
     const cxs = cx.toFixed(1), cys = cy.toFixed(1);
     const haloR = mainR * HALO_RADIUS_MULT;
 
+    // Matches #hero-reveal-base's current fill-opacity (see
+    // initHeroBaseReveal) — 1 when muted, 0.6 when unmuted (40%
+    // see-through). Computed every frame so it always tracks mute state
+    // correctly, same reasoning as MUTED_BLUR/UNMUTED_BLUR just above.
+    const outerAlpha = isMuted ? 1 : 0.6;
+    const haloGray = Math.round(255 * outerAlpha * (1 - HALO_STRENGTH));
+    const haloFill = `rgb(${haloGray}, ${haloGray}, ${haloGray})`;
+
     circles[0].setAttribute('cx', cxs);
     circles[0].setAttribute('cy', cys);
     circles[0].setAttribute('r', Math.max(0, haloR).toFixed(1));
-    circles[0].setAttribute('fill', HALO_COVER_FILL);
+    circles[0].setAttribute('fill', haloFill);
 
     circles[1].setAttribute('cx', cxs);
     circles[1].setAttribute('cy', cys);
@@ -1398,7 +1408,12 @@ function initMobileHeroReveal() {
   const PEAK_GRAY = 13;
   const HALO_RADIUS_MULT = 1.3; // was 1.4 — matches desktop's ratio between the big/small beam, per request
   const HALO_STRENGTH = 0.25;
-  const HALO_COVER_GRAY = Math.round(255 * (1 - HALO_STRENGTH));
+  // HALO_COVER_GRAY removed — the bg-cover halo's alpha is now computed
+  // dynamically inside applyMobileReveal (proportional to bgOuterAlpha) —
+  // see the comment there for why a fixed value created a visible dark
+  // ring once the outer/base level became dynamic. The portrait layer's
+  // halo is untouched (that layer's outer level is still fixed at 1, so a
+  // constant is still correct there).
   const HALO_FADE_GRAY = Math.round(255 - (255 - PEAK_GRAY) * HALO_STRENGTH);
   const MOBILE_BLUR = 50; // back (bg-cover) layer — user-tuned value, keep as-is
   const FRONT_LAYER_BLUR = 70; // front (portrait) layer — user-tuned value, keep as-is
@@ -1442,7 +1457,14 @@ function initMobileHeroReveal() {
     // either way. Portrait layer isn't touched at all — this is
     // specifically about the red background, not the portrait fade.
     const bgOuterAlpha = isMuted ? 1 : 0.6;
-    setMask(heroBgCover, buildMaskGradient(cx, cy, bgMainR, bgHaloR, 0, HALO_COVER_GRAY / 255, MOBILE_BLUR, bgOuterAlpha));
+    // Proportional to bgOuterAlpha instead of a fixed value — this is the
+    // actual fix for the black-ring artifact: the halo now always
+    // represents "25% of the way from full reveal (0) to whatever the
+    // CURRENT outer level is", so it stays correctly between the beam and
+    // the background no matter what bgOuterAlpha currently is, rather than
+    // occasionally being darker than the (now dynamic) background around it.
+    const bgHaloAlpha = bgOuterAlpha * (1 - HALO_STRENGTH);
+    setMask(heroBgCover, buildMaskGradient(cx, cy, bgMainR, bgHaloR, 0, bgHaloAlpha, MOBILE_BLUR, bgOuterAlpha));
     setMask(heroPortrait, buildMaskGradient(cx, cy, portraitMainR, portraitHaloR, PEAK_GRAY / 255, HALO_FADE_GRAY / 255, FRONT_LAYER_BLUR));
   }
 
