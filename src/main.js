@@ -1376,7 +1376,7 @@ function initMobileHeroReveal() {
   const HALO_COVER_GRAY = Math.round(255 * (1 - HALO_STRENGTH));
   const HALO_FADE_GRAY = Math.round(255 - (255 - PEAK_GRAY) * HALO_STRENGTH);
   const MOBILE_BLUR = 50; // soft-edge transition width, standing in for the old feGaussianBlur — back (bg-cover) layer
-  const FRONT_LAYER_BLUR = 50; // front (portrait) layer softened further, per request — should help the two blend into each other more
+  const FRONT_LAYER_BLUR = 70; // front (portrait) layer softened further, per request — should help the two blend into each other more
 
   // Portrait/top layer uses mainR directly as the baseline. The back beam
   // (bg-cover, revealing the red background) stays marginally bigger, per
