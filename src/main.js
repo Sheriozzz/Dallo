@@ -1435,13 +1435,13 @@ function initMobileHeroReveal() {
     const portraitMainR = Math.min(frontMainR, bgMainR);
     const portraitHaloR = Math.min(frontMainR * HALO_RADIUS_MULT, bgHaloR);
     // Base-level red reveal, per request: while unmuted, the area OUTSIDE
-    // the beam is 75% opaque (25% see-through to the red photo) instead of
-    // fully opaque — only affects the black-cover layer's far-field "outer"
-    // gradient stop, so the beam's own near-field reveal (fully punched
-    // through close to its center) is completely unaffected either way.
-    // Portrait layer isn't touched at all — this is specifically about the
-    // red background, not the portrait fade.
-    const bgOuterAlpha = isMuted ? 1 : 0.75;
+    // the beam is 60% opaque (40% see-through to the red photo, was 25%)
+    // instead of fully opaque — only affects the black-cover layer's
+    // far-field "outer" gradient stop, so the beam's own near-field reveal
+    // (fully punched through close to its center) is completely unaffected
+    // either way. Portrait layer isn't touched at all — this is
+    // specifically about the red background, not the portrait fade.
+    const bgOuterAlpha = isMuted ? 1 : 0.6;
     setMask(heroBgCover, buildMaskGradient(cx, cy, bgMainR, bgHaloR, 0, HALO_COVER_GRAY / 255, MOBILE_BLUR, bgOuterAlpha));
     setMask(heroPortrait, buildMaskGradient(cx, cy, portraitMainR, portraitHaloR, PEAK_GRAY / 255, HALO_FADE_GRAY / 255, FRONT_LAYER_BLUR));
   }
@@ -1783,7 +1783,28 @@ function initTvHeroAudioExclusivity() {
 }
 
 initMobileTouchHint();
+// Desktop version of the same base-level red reveal mobile has (see
+// applyMobileReveal's bgOuterAlpha) — while unmuted, the area OUTSIDE the
+// beam is 60% opaque (40% see-through to the red photo) instead of fully
+// opaque. Desktop's reveal is SVG-mask-based (not the gradient mobile
+// uses), so this works differently: #hero-reveal-base is the mask's base
+// rect (see index.html) — its fill-opacity is what governs "outside the
+// beam" opacity, completely separate from the beam circles themselves, so
+// the beam's own reveal is unaffected either way. Implemented as a
+// standalone click listener on the mute button (same pattern as
+// initTvHeroAudioExclusivity) rather than touching the locked
+// initHeroReveal()/initAudioPlayer() functions.
+function initHeroBaseReveal() {
+  const muteBtn = document.getElementById('mute-toggle');
+  const baseRect = document.getElementById('hero-reveal-base');
+  if (!muteBtn || !baseRect) return;
+  const apply = () => baseRect.setAttribute('fill-opacity', isMuted ? '1' : '0.6');
+  muteBtn.addEventListener('click', apply);
+  apply(); // in case isMuted's initial value doesn't match the rect's default
+}
+
 initTvHeroAudioExclusivity();
+initHeroBaseReveal();
 
 // Scroll-hint: a one-time hint on both platforms now (this was a repeatable
 // show/hide tied to hero visibility for desktop in an earlier pass, and

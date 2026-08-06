@@ -49,8 +49,12 @@
       </filter>
       <mask id="hero-reveal-mask" mask-type="luminance" maskUnits="objectBoundingBox" maskContentUnits="userSpaceOnUse">
         <!-- oversized fixed rect so full coverage never depends on the
-             hero's actual pixel size resolving correctly under userSpaceOnUse -->
-        <rect x="-4000" y="-4000" width="8000" height="8000" fill="#ffffff" />
+             hero's actual pixel size resolving correctly under userSpaceOnUse.
+             id + explicit fill-opacity added so main.js can dynamically
+             control the reveal OUTSIDE the beam circles based on mute state
+             (see initHeroBaseReveal) — this is what determines the red
+             background's base visibility, separate from the beam itself. -->
+        <rect id="hero-reveal-base" x="-4000" y="-4000" width="8000" height="8000" fill="#ffffff" fill-opacity="1" />
         <circle id="reveal-c1" cx="0" cy="0" r="0" fill="#000000" filter="url(#reveal-blur)" />
         <circle id="reveal-c2" cx="0" cy="0" r="0" fill="#000000" filter="url(#reveal-blur)" />
         <circle id="reveal-c3" cx="0" cy="0" r="0" fill="#000000" filter="url(#reveal-blur)" />
