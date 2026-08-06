@@ -1377,12 +1377,12 @@ function initMobileHeroReveal() {
   // as before, completely unaffected, since initHeroReveal never runs on a
   // touch device (guarded above) and this only ever touches these elements
   // from the mobile code path.
-  function buildMaskGradient(cx, cy, mainR, haloR, alphaMain, alphaHalo, blurPx) {
+  function buildMaskGradient(cx, cy, mainR, haloR, alphaMain, alphaHalo, blurPx, outerAlpha = 1) {
     const p0 = Math.max(0, mainR);
     const p1 = p0 + blurPx;
     const p2 = Math.max(p1, haloR);
     const p3 = p2 + blurPx;
-    return `radial-gradient(circle at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, rgba(0,0,0,${alphaMain}) 0px, rgba(0,0,0,${alphaMain}) ${p0.toFixed(1)}px, rgba(0,0,0,${alphaHalo}) ${p1.toFixed(1)}px, rgba(0,0,0,${alphaHalo}) ${p2.toFixed(1)}px, rgba(0,0,0,1) ${p3.toFixed(1)}px)`;
+    return `radial-gradient(circle at ${cx.toFixed(1)}px ${cy.toFixed(1)}px, rgba(0,0,0,${alphaMain}) 0px, rgba(0,0,0,${alphaMain}) ${p0.toFixed(1)}px, rgba(0,0,0,${alphaHalo}) ${p1.toFixed(1)}px, rgba(0,0,0,${alphaHalo}) ${p2.toFixed(1)}px, rgba(0,0,0,${outerAlpha}) ${p3.toFixed(1)}px)`;
   }
   function setMask(el, gradient) {
     el.style.maskImage = gradient;
@@ -1434,7 +1434,15 @@ function initMobileHeroReveal() {
     // revealed beneath it.
     const portraitMainR = Math.min(frontMainR, bgMainR);
     const portraitHaloR = Math.min(frontMainR * HALO_RADIUS_MULT, bgHaloR);
-    setMask(heroBgCover, buildMaskGradient(cx, cy, bgMainR, bgHaloR, 0, HALO_COVER_GRAY / 255, MOBILE_BLUR));
+    // Base-level red reveal, per request: while unmuted, the area OUTSIDE
+    // the beam is 75% opaque (25% see-through to the red photo) instead of
+    // fully opaque — only affects the black-cover layer's far-field "outer"
+    // gradient stop, so the beam's own near-field reveal (fully punched
+    // through close to its center) is completely unaffected either way.
+    // Portrait layer isn't touched at all — this is specifically about the
+    // red background, not the portrait fade.
+    const bgOuterAlpha = isMuted ? 1 : 0.75;
+    setMask(heroBgCover, buildMaskGradient(cx, cy, bgMainR, bgHaloR, 0, HALO_COVER_GRAY / 255, MOBILE_BLUR, bgOuterAlpha));
     setMask(heroPortrait, buildMaskGradient(cx, cy, portraitMainR, portraitHaloR, PEAK_GRAY / 255, HALO_FADE_GRAY / 255, FRONT_LAYER_BLUR));
   }
 
