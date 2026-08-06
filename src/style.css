@@ -918,6 +918,9 @@ body {
   transition: opacity 0.2s ease;
 }
 .site-footer a:hover { opacity: 0.75; }
+.footer-credit-name {
+  color: var(--color-accent); /* brand red — makes it visually read as clickable instead of blending into the surrounding text */
+}
 
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
