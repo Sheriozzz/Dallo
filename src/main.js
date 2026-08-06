@@ -53,6 +53,7 @@ function initHeroReveal() {
   const circles = ['reveal-c1', 'reveal-c2', 'reveal-c3'].map((id) => document.getElementById(id));
   const fadeCircles = ['reveal-pf1', 'reveal-pf2', 'reveal-pf3'].map((id) => document.getElementById(id));
   const blurFe = document.getElementById('reveal-blur-fe');
+  const heroBaseRect = document.getElementById('hero-reveal-base');
   if (!heroEl || circles.some((c) => !c)) return;
 
   if (fadeCircles.some((c) => !c)) {
@@ -240,6 +241,16 @@ function initHeroReveal() {
   function tick() {
     tickScheduled = false;
     t += 0.01;
+
+    // Synced every frame, before any branching below, so this is always
+    // correct regardless of HOW isMuted last changed — a click on the mute
+    // button, or the hero-scope observer's force-mute when scrolling away
+    // (which sets isMuted programmatically, not via a click). The previous
+    // approach (a separate click-only listener) missed that second case
+    // entirely, leaving this stuck at a stale value and mismatched against
+    // the halo's own per-frame computation below — that mismatch was
+    // exactly the "halo returns with this glitch" bug on scroll back.
+    if (heroBaseRect) heroBaseRect.setAttribute('fill-opacity', isMuted ? '1' : '0.6');
 
     if (!isHovering) {
       // Fully dark, regardless of mute state — position/radius only exist
@@ -1638,7 +1649,7 @@ function initMobileHeroReveal() {
       scale = scaleSum / audioResp.length;
     }
 
-    smoothedScale += (scale - smoothedScale) * 0.15; // eased, not instant — this is what fixes the sudden jump
+    smoothedScale += (scale - smoothedScale) * 0.1875; // was 0.15 — +25%, per request (desktop applies its scale directly with no equivalent smoothing at all, which is why mobile was reading as noticeably slower/laggier by comparison)
     const r = rect.width * BASE_RADIUS_FRAC * smoothedScale;
     applyMobileReveal(cx, cy, r);
   }
@@ -1805,28 +1816,40 @@ function initTvHeroAudioExclusivity() {
 }
 
 initMobileTouchHint();
-// Desktop version of the same base-level red reveal mobile has (see
+// Desktop's version of the same base-level red reveal mobile has (see
 // applyMobileReveal's bgOuterAlpha) — while unmuted, the area OUTSIDE the
 // beam is 60% opaque (40% see-through to the red photo) instead of fully
 // opaque. Desktop's reveal is SVG-mask-based (not the gradient mobile
-// uses), so this works differently: #hero-reveal-base is the mask's base
-// rect (see index.html) — its fill-opacity is what governs "outside the
-// beam" opacity, completely separate from the beam circles themselves, so
-// the beam's own reveal is unaffected either way. Implemented as a
-// standalone click listener on the mute button (same pattern as
-// initTvHeroAudioExclusivity) rather than touching the locked
-// initHeroReveal()/initAudioPlayer() functions.
-function initHeroBaseReveal() {
-  const muteBtn = document.getElementById('mute-toggle');
-  const baseRect = document.getElementById('hero-reveal-base');
-  if (!muteBtn || !baseRect) return;
-  const apply = () => baseRect.setAttribute('fill-opacity', isMuted ? '1' : '0.6');
-  muteBtn.addEventListener('click', apply);
-  apply(); // in case isMuted's initial value doesn't match the rect's default
+// uses): #hero-reveal-base is the mask's base rect (see index.html), and
+// its fill-opacity is what governs "outside the beam" opacity, completely
+// separate from the beam circles themselves.
+// initHeroBaseReveal was removed — #hero-reveal-base's fill-opacity is now
+// synced every frame directly inside initHeroReveal's tick() loop (see the
+// heroBaseRect sync at the top of that function), which correctly covers
+// the force-mute-on-scroll-away case a click-only listener could never
+// catch.
+// Defensive fix for "beam sometimes isn't audio-reactive after scrolling
+// away and back": the shared AudioContext can end up suspended by browser
+// policy during an extended period away, and previously only a mute-button
+// click ever tried to resume it. This gives it another chance right when
+// the hero re-enters view, regardless of whether the user touches the
+// button at all.
+function initAudioContextResumeOnReturn() {
+  const heroEl = document.getElementById('hero');
+  if (!heroEl || !('IntersectionObserver' in window)) return;
+  const observer = new IntersectionObserver(
+    (entries) => {
+      if (entries[0].isIntersecting && typeof audioCtx !== 'undefined' && audioCtx && audioCtx.state === 'suspended') {
+        try { audioCtx.resume(); } catch (e) { /* best-effort */ }
+      }
+    },
+    { threshold: 0.15 }
+  );
+  observer.observe(heroEl);
 }
 
 initTvHeroAudioExclusivity();
-initHeroBaseReveal();
+initAudioContextResumeOnReturn();
 
 // Scroll-hint: a one-time hint on both platforms now (this was a repeatable
 // show/hide tied to hero visibility for desktop in an earlier pass, and
