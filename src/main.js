@@ -1375,8 +1375,8 @@ function initMobileHeroReveal() {
   const HALO_STRENGTH = 0.25;
   const HALO_COVER_GRAY = Math.round(255 * (1 - HALO_STRENGTH));
   const HALO_FADE_GRAY = Math.round(255 - (255 - PEAK_GRAY) * HALO_STRENGTH);
-  const MOBILE_BLUR = 50; // soft-edge transition width, standing in for the old feGaussianBlur — back (bg-cover) layer
-  const FRONT_LAYER_BLUR = 70; // front (portrait) layer softened further, per request — should help the two blend into each other more
+  const MOBILE_BLUR = 24; // soft-edge transition width, standing in for the old feGaussianBlur — back (bg-cover) layer
+  const FRONT_LAYER_BLUR = 40; // front (portrait) layer softened further, per request — should help the two blend into each other more
 
   // Portrait/top layer uses mainR directly as the baseline. The back beam
   // (bg-cover, revealing the red background) stays marginally bigger, per
@@ -1714,11 +1714,39 @@ function initTvHeroAudioExclusivity() {
     // YouTube Player API finished attaching), which silently breaks its
     // own state tracking (see loadChannel's comment on this). Calling
     // pauseVideo() when nothing's actually playing is a harmless no-op, so
-    // skipping that check makes this more reliable, not less safe..
+    // skipping that check makes this more reliable, not less safe.
     if (!isMuted && ytPlayer && typeof ytPlayer.pauseVideo === 'function') {
       ytPlayer.pauseVideo();
     }
   });
+
+  // Reverse direction: TV starting to play mutes+pauses the hero. The
+  // YouTube Player API only accepts ONE onStateChange callback per player
+  // (set once, inside the locked attachYtPlayer()) — there's no
+  // addEventListener-style way to attach a second one from here without
+  // touching that function. Polling tvIsPlaying for a false->true edge is
+  // the safe, non-invasive way to detect "TV just started playing"
+  // regardless of what triggered it (autoplay, channel switch, playlist
+  // click...). The actual mute logic below mirrors initHeroAudioScope's own
+  // force-mute pattern exactly, so isMuted/audioEl.muted/the button's UI
+  // all stay in sync the same reliable way. This likely also explains the
+  // "hero sound gets stuck on tv" and the mute-button glitch reported after
+  // visiting TV — two audio sources fighting for the browser's media
+  // session at once is a known source of exactly that kind of state
+  // confusion, so preventing the overlap in the first place should reduce
+  // or eliminate both.
+  let wasTvPlaying = false;
+  setInterval(() => {
+    if (tvIsPlaying && !wasTvPlaying && !isMuted && audioEl) {
+      isMuted = true;
+      audioEl.muted = true;
+      audioEl.pause();
+      muteBtn.classList.add('is-muted');
+      muteBtn.setAttribute('aria-pressed', 'true');
+      muteBtn.setAttribute('aria-label', 'Unmute');
+    }
+    wasTvPlaying = tvIsPlaying;
+  }, 400);
 }
 
 initMobileTouchHint();
