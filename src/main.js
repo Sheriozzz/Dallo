@@ -434,12 +434,23 @@ function initAudioPlayer() {
     } catch (e) { /* button state above already updated regardless */ }
 
     audioEl.muted = isMuted;
-    // This was the actual cause of "unmute doesn't always work": toggling
-    // .muted alone does nothing if the element happens to be PAUSED (e.g.
-    // the initial autoplay attempt was blocked, or the hero-scope observer
-    // below had paused it) — unmuting a paused element is still silent.
-    // Explicitly (re)start playback whenever unmuting.
-    if (!isMuted) audioEl.play().catch(() => {});
+    if (isMuted) {
+      // Matches the scroll-out force-mute logic in initHeroAudioScope below
+      // exactly (which reliably works, per report) — that one always calls
+      // pause() too, this one previously didn't. Muting via the button was
+      // leaving the element actively playing in the background (silently,
+      // since .muted was true) rather than actually pausing it, which is
+      // the real discrepancy between the two mute paths and the likely
+      // cause of it eventually getting stuck.
+      audioEl.pause();
+    } else {
+      // This was the actual cause of "unmute doesn't always work": toggling
+      // .muted alone does nothing if the element happens to be PAUSED (e.g.
+      // the initial autoplay attempt was blocked, or the hero-scope observer
+      // below had paused it) — unmuting a paused element is still silent.
+      // Explicitly (re)start playback whenever unmuting.
+      audioEl.play().catch(() => {});
+    }
   });
 
   initHeroAudioScope(container);
@@ -1788,3 +1799,26 @@ function initScrollHintVisibility() {
 
 initTvHeroAudioExclusivity();
 initScrollHintVisibility();
+
+// Mobile-only: the scroll-hint is a first-time hint there, not a repeatable
+// show/hide like desktop's version above — permanently hides itself
+// (disconnecting its own observer) the first time the hero scrolls out of
+// view, and never reappears even if the user scrolls back up.
+function initMobileScrollHintOnce() {
+  if (window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  const heroEl = document.getElementById('hero');
+  const hint = document.querySelector('.scroll-hint');
+  if (!heroEl || !hint || !('IntersectionObserver' in window)) return;
+  const observer = new IntersectionObserver(
+    (entries) => {
+      if (!entries[0].isIntersecting) {
+        hint.classList.add('is-hidden');
+        observer.disconnect();
+      }
+    },
+    { threshold: 0.15 }
+  );
+  observer.observe(heroEl);
+}
+
+initMobileScrollHintOnce();

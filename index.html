@@ -119,9 +119,19 @@
 
     <canvas id="visualizer-canvas" class="visualizer-canvas"></canvas>
     <div class="hero-bottom-fade" aria-hidden="true"></div>
-    <div class="scroll-hint" aria-hidden="true"><span class="nav-arrow-icon"></span><span class="scroll-hint__text">Scroll Down</span></div>
     <div class="touch-hint" aria-hidden="true">Touch Screen</div>
   </section>
+
+  <!-- Moved outside #hero for the same reason as #audio-player just below —
+       .section--hero's `contain: layout paint` makes it a containing block
+       for position:fixed descendants, which was turning "fixed to the
+       viewport" into "fixed relative to the (much taller) hero box"
+       instead — appearing near the bottom of the whole section rather than
+       the bottom of the screen on first load. Its visibility logic
+       (initScrollHintVisibility) already works via IntersectionObserver
+       watching #hero by id, not DOM nesting, so this doesn't change any
+       behavior other than fixing the positioning. -->
+  <div class="scroll-hint" aria-hidden="true"><span class="nav-arrow-icon"></span><span class="scroll-hint__text">Scroll Down</span></div>
 
   <!-- Moved outside #hero on purpose: .section--hero has `contain: layout
        paint` for performance (see its CSS comment), and per spec, layout/
