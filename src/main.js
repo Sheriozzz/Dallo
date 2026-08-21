@@ -964,7 +964,7 @@ function playTvSwitchNoise() {
 
 const EVENTS = [
   {
-    title: 'Blue Orbit — feat. Dallo',
+    title: 'Blue Orbit — Abuyusif x Shehab x Dallo',
     date: '2026-09-04',
     city: 'Alexandria, EG',
     venue: 'Alexandria Stadium',
