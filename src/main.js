@@ -963,8 +963,13 @@ function playTvSwitchNoise() {
 // UPCOMING SHOWS
 
 const EVENTS = [
-  { date: '2026-09-12', city: 'Cairo, EG', venue: 'TBD', ticketUrl: '#' },
-  { date: '2026-10-03', city: 'Milan, IT', venue: 'TBD', ticketUrl: '#' },
+  {
+    title: 'Blue Orbit — feat. Dallo',
+    date: '2026-09-04',
+    city: 'Alexandria, EG',
+    venue: 'Alexandria Stadium',
+    ticketUrl: 'https://101-creations.com/event/blueorbit/#tickets',
+  },
 ];
 
 function initEvents() {
@@ -974,7 +979,10 @@ function initEvents() {
     li.className = 'events-list__item';
     li.innerHTML = `
       <span class="events-list__date">${formatDate(ev.date)}</span>
-      <span class="events-list__location">${ev.venue} — ${ev.city}</span>
+      <span class="events-list__info">
+        <span class="events-list__title">${ev.title}</span>
+        <span class="events-list__location">${ev.venue} — ${ev.city}</span>
+      </span>
       <a class="events-list__link" href="${ev.ticketUrl}" target="_blank" rel="noopener">Get Tickets</a>
     `;
     list.appendChild(li);

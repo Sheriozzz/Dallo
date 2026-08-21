@@ -710,6 +710,10 @@ body {
 .events-list { list-style: none; display: flex; flex-direction: column; gap: 1rem; }
 .events-list__item { display: flex; gap: 1.5rem; align-items: center; padding-bottom: 1rem; border-bottom: 1px solid rgba(244,241,234,0.15); }
 
+.events-list__info { display: flex; flex-direction: column; gap: 0.2rem; }
+.events-list__title { font-weight: 600; letter-spacing: 0.02em; }
+.events-list__location { opacity: 0.7; font-size: 0.9rem; }
+
 .events-list__link {
   margin-left: auto;
   background: var(--color-accent);
