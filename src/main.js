@@ -997,19 +997,29 @@ function formatDate(iso) {
 // CONTACT — collab inquiry form
 // ===========================================================================
 
+const CONTACT_FORM_ENDPOINT = 'https://formspree.io/f/xkjwevyo';
+
 function initContact() {
   const form = document.getElementById('contact-form');
   const success = document.getElementById('contact-success');
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const data = Object.fromEntries(new FormData(form));
+    const data = new FormData(form);
 
-    // TODO: replace with real endpoint
-    console.log('Contact form submitted', data);
-    form.reset();
+    try {
+      const res = await fetch(CONTACT_FORM_ENDPOINT, {
+        method: 'POST',
+        body: data,
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) throw new Error('Submission failed');
 
-    form.hidden = true;
-    if (success) success.hidden = false;
+      form.reset();
+      form.hidden = true;
+      if (success) success.hidden = false;
+    } catch (err) {
+      alert("Something went wrong sending your message — please email directly instead.");
+    }
   });
 }
 
