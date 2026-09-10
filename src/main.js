@@ -964,11 +964,13 @@ function playTvSwitchNoise() {
 
 const EVENTS = [
   {
-    title: 'Blue Orbit — Abuyusif x Shehab x Dallo',
-    date: '2026-09-04',
-    city: 'Alexandria, EG',
-    venue: 'Alexandria Stadium',
-    ticketUrl: 'https://101-creations.com/event/blueorbit/#tickets',
+    title: 'Sound of Eden — feat. Dallo',
+    date: '2026-11-05',
+    dateEnd: '2026-11-08',
+    city: 'Sinai, EG',
+    venue: 'Abu Galum',
+    ticketUrl: 'https://www.instagram.com/sound__of_eden/',
+    linkLabel: 'View Event', // Instagram announcement, not a ticket page — "Get Tickets" would overstate it
   },
 ];
 
@@ -978,12 +980,12 @@ function initEvents() {
     const li = document.createElement('li');
     li.className = 'events-list__item';
     li.innerHTML = `
-      <span class="events-list__date">${formatDate(ev.date)}</span>
+      <span class="events-list__date">${ev.dateEnd ? formatDateRange(ev.date, ev.dateEnd) : formatDate(ev.date)}</span>
       <span class="events-list__info">
         <span class="events-list__title">${ev.title}</span>
         <span class="events-list__location">${ev.venue} — ${ev.city}</span>
       </span>
-      <a class="events-list__link" href="${ev.ticketUrl}" target="_blank" rel="noopener">Get Tickets</a>
+      <a class="events-list__link" href="${ev.ticketUrl}" target="_blank" rel="noopener">${ev.linkLabel || 'Get Tickets'}</a>
     `;
     list.appendChild(li);
   });
@@ -991,6 +993,20 @@ function initEvents() {
 
 function formatDate(iso) {
   return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+// For multi-day events: "05–08 Nov 2026" when same month/year, falls back to
+// two full dates if the range spans a month/year boundary.
+function formatDateRange(isoStart, isoEnd) {
+  const start = new Date(isoStart);
+  const end = new Date(isoEnd);
+  const sameMonth = start.getMonth() === end.getMonth() && start.getFullYear() === end.getFullYear();
+  if (sameMonth) {
+    const day = (d) => d.toLocaleDateString('en-GB', { day: '2-digit' });
+    const monthYear = end.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' });
+    return `${day(start)}–${day(end)} ${monthYear}`;
+  }
+  return `${formatDate(isoStart)} – ${formatDate(isoEnd)}`;
 }
 
 // ===========================================================================
