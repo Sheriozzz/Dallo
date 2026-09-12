@@ -1027,4 +1027,48 @@ body {
   .tv-playlist__nav .nav-arrow-icon { width: 21px; height: 21px; }
 
   .section--live { padding-bottom: 278px; }
+
+  /* Desktop's events row (date | title+location | button, all inline) was
+     just being reused as-is on mobile — with no width for the date column,
+     "05–08 Nov 2026" wrapped across several lines, stacking the whole item
+     absurdly tall. Rebuilt from scratch for mobile: title on its own row,
+     date + location sharing one row beneath it, button full-width below
+     that. Grid (not flex) is what makes this possible — .events-list__date
+     and .events-list__location live in different parts of the DOM
+     (location is nested inside .events-list__info alongside title, date is
+     a separate top-level sibling), so display:contents on .events-list__info
+     "unwraps" it, letting title and location become direct grid items
+     placed independently via named areas, regardless of that DOM nesting. */
+  .events-list__item {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      "title  title"
+      "date   location"
+      "link   link";
+    row-gap: 0.4rem;
+    column-gap: 0.5rem;
+    align-items: baseline;
+    padding-bottom: 1.25rem;
+  }
+  .events-list__info { display: contents; }
+  .events-list__title { grid-area: title; font-size: 1.05rem; }
+  .events-list__date {
+    grid-area: date;
+    font-size: 0.8rem;
+    opacity: 0.6;
+    white-space: nowrap;
+  }
+  .events-list__location {
+    grid-area: location;
+    font-size: 0.85rem;
+  }
+  .events-list__link {
+    grid-area: link;
+    margin-left: 0;
+    margin-top: 0.5rem;
+    width: 100%;
+    text-align: center;
+    padding: 0.85rem 1rem; /* taller tap target */
+  }
 }
