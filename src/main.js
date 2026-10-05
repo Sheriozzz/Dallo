@@ -962,11 +962,24 @@ function playTvSwitchNoise() {
 
 // UPCOMING SHOWS
 
+// Each event disappears on its own: it's hidden from `removeOn` onward (the
+// date is checked in the visitor's browser every time the page loads, so no
+// redeploy is needed). If `removeOn` is left out, the event stays visible
+// through its last day (dateEnd, or date) and is hidden the day after.
 const EVENTS = [
+  {
+    title: 'Marka Walk — feat. Dallo',
+    date: '2026-10-08',
+    removeOn: '2026-10-10',
+    city: 'Alexandria, EG',
+    venue: 'Gate 1 Parking, City Centre',
+    ticketUrl: 'https://thegategy.com/event/mbv3',
+  },
   {
     title: 'Sound of Eden — feat. Dallo',
     date: '2026-11-05',
     dateEnd: '2026-11-08',
+    removeOn: '2026-11-09',
     city: 'Sinai, EG',
     venue: 'Abu Galum',
     ticketUrl: 'https://www.instagram.com/sound__of_eden/',
@@ -974,9 +987,31 @@ const EVENTS = [
   },
 ];
 
+function todayLocalISO() {
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function isEventLive(ev, today) {
+  if (ev.removeOn) return today < ev.removeOn; // ISO date strings compare correctly as text
+  return today <= (ev.dateEnd || ev.date);
+}
+
 function initEvents() {
   const list = document.getElementById('events-list');
-  EVENTS.forEach((ev) => {
+  const today = todayLocalISO();
+  const upcoming = EVENTS.filter((ev) => isEventLive(ev, today)).sort((a, b) => a.date.localeCompare(b.date));
+
+  if (upcoming.length === 0) {
+    const empty = document.createElement('li');
+    empty.style.opacity = '0.7';
+    empty.textContent = 'No upcoming shows right now — follow @itsdallo on Instagram for announcements.';
+    list.appendChild(empty);
+    return;
+  }
+
+  upcoming.forEach((ev) => {
     const li = document.createElement('li');
     li.className = 'events-list__item';
     li.innerHTML = `
